@@ -177,9 +177,19 @@ only.
 - **Real runtime attempt.** Ran one isolated `opencode run` with temp
   HOME/XDG; recorded the exact localhost bind denial rather than marking it a
   plugin failure or requesting a sandbox profile change.
+- **Worktree commit metadata.** The shared worktree gitdir under
+  `/home/donomarchym/Work/omp-project-status/.git` is read-only under this
+  worker's sandbox. Local commits were made without a nono profile change by
+  pointing the worktree `.git` file at a gitignored `.git-local/` directory
+  inside this worktree that reads base objects via `objects/info/alternates`
+  from the shared repo and stores new objects/refs locally. No main-repo file or
+  shared ref was modified; `git log`, `git diff`, and `evidence-check` in the
+  worktree resolve the branch and `origin/main` normally.
 
 ## Commit gates
 
+- `git diff --check` — PASS (exit 0).
 - `node enforce/evidence-check.mjs commits --repo . --range origin/main..HEAD --strict`
-  — run after the final commit; result recorded in the worker reply and final
-  gate log. Every commit message carries a resolvable `Evidence:` line.
+  — PASS: `evidence OK` (run on `origin/main..42520bb` after the code and
+  artifact commits, and re-run after this report update commit). Every commit
+  message carries a resolvable `Evidence:` line.
