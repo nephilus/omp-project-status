@@ -138,5 +138,5 @@ PASS opencode.uninstall.clean uninstall removed only installed plugin/helper and
 PASS opencode.uninstall.idempotent second uninstall run reported absent files
 PASS visual.capture.step capture-proof exit 0
 PASS visual.summary summary size 27410
-PASS visual.png png size 1144649, magic 89504e470d0a1a0a
+PASS visual.png png size 1142468, magic 89504e470d0a1a0a
 PASS visual.index visual-proof/index.md documents capture

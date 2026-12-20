@@ -744,7 +744,8 @@ function checkOpencode() {
   check(
     "opencode.gating.command",
     !/NOTIFY level=/.test(gateMismatchCommandLog) &&
-      /COMMAND_RETURNED:\n\n/.test(gateMismatchCommandLog),
+      !gateMismatchCommandLog.includes("Project status board") &&
+      gateMismatchCommandLog.trimEnd().endsWith("COMMAND_RETURNED:"),
     "mismatched chief.json command silently no-ops without notify",
   );
   if (runtimeStepExit === undefined) {

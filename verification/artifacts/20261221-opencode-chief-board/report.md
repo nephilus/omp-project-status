@@ -1,7 +1,7 @@
 # OpenCode Chief board plugin verification report
 
 Run ID: `20261221-opencode-chief-board`
-Date: 2026-12-21 (verification logs captured UTC 2026-12-20T21:02Z)
+Date: 2026-12-21 (verification logs captured UTC 2026-12-20T21:05Z)
 Branch: `feat/opencode-chief-board` from `origin/main` (`bbe25fe`)
 
 ## Finish condition
@@ -188,8 +188,9 @@ only.
 
 ## Commit gates
 
-- `git diff --check` — PASS (exit 0).
+- `git diff --check` and `git diff --check origin/main..HEAD` — PASS
+  (exit 0, clean including artifact logs).
 - `node enforce/evidence-check.mjs commits --repo . --range origin/main..HEAD --strict`
-  — PASS: `evidence OK` (run on `origin/main..42520bb` after the code and
-  artifact commits, and re-run after this report update commit). Every commit
-  message carries a resolvable `Evidence:` line.
+  — PASS: `evidence OK` (verified on the code and artifact commits and re-run
+  on the final `origin/main..HEAD`; every commit message carries a resolvable
+  `Evidence:` line).

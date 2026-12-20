@@ -78,7 +78,11 @@ if (mode === "tool") {
       delivery: "inline",
     });
     process.stdout.write("COMMAND_RETURNED:\n");
-    process.stdout.write(typeof returned === "string" ? `${returned}\n` : `${JSON.stringify(returned)}\n`);
+    if (typeof returned === "string") {
+      if (returned.length > 0) process.stdout.write(`${returned}\n`);
+    } else {
+      process.stdout.write(`${JSON.stringify(returned)}\n`);
+    }
   } catch (error) {
     process.stdout.write(`COMMAND_ERROR: ${error.message}\n`);
     process.exitCode = 1;

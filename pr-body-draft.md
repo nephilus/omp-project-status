@@ -60,11 +60,11 @@ target. Live host files are untouched; no network/daemon/new runtime deps.
 - artifact: `verification/artifacts/20261221-opencode-chief-board/verify/unit-tests.log` — 30 tests, 30 passed, 0 failed (baseline 20 before changes)
 - command: `npm test` — 30 tests, 30 passed, 0 failed
 - command: `node enforce/evidence-check.mjs commits --repo . --range origin/main..HEAD --strict` — `evidence OK` after final commit
-- command: `VERIFY_RUN_ID=20261221-opencode-chief-board bash .agents/skills/verify-omp-project-status/scripts/verify.sh all` — exit 0, 142 assertions passed, 0 failed; preserved omp/RPC/migration/pilot + OpenCode fake-host drive; scratch cleaned
+- command: `env VERIFY_RUN_ID=20261221-opencode-chief-board bash .agents/skills/verify-omp-project-status/scripts/verify.sh all` — exit 0, 142 assertions passed, 0 failed; preserved omp/RPC/migration/pilot + OpenCode fake-host drive; scratch cleaned
 
 ## Visual proof
 
-- visual: `verification/artifacts/20261221-opencode-chief-board/visual-proof/verify-drive.png` — rendered terminal proof of real verification outputs including installed OpenCode plugin drive, gating, uninstall, and isolated real-runtime denial; captured with `capture-proof terminal` from `verify/summary.txt` on 2026-12-20T21:02:43Z; limits: headless/fake-host output, not an interactive TUI screenshot; live OpenCode server loading is NOT VERIFIED due sandbox localhost bind denial (`permission denied 127.0.0.1:0`)
+- visual: `verification/artifacts/20261221-opencode-chief-board/visual-proof/verify-drive.png` — rendered terminal proof of real verification outputs including installed OpenCode plugin drive, gating, uninstall, and isolated real-runtime denial; captured with `capture-proof terminal` from `verify/summary.txt` on 2026-12-20T21:05:23Z; limits: headless/fake-host output, not an interactive TUI screenshot; live OpenCode server loading is NOT VERIFIED due sandbox localhost bind denial (`permission denied 127.0.0.1:0`)
 
 ## Independent verifier
 

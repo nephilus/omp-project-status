@@ -1,7 +1,7 @@
 PLUGIN_ID omp-project-status
 REGISTERED tool=project_status command=project-status
 NOTIFY level=info
-Project status board (2 rows) - updated 2026-12-20T21:02:40.728Z
+Project status board (2 rows) - updated 2026-12-20T21:05:20.817Z
 Board: /tmp/verify-omp-project-status-20261221-opencode-chief-board/opencode/command-board.json
 #1 [pending] example: current state
     Waiting on review; next step is to merge after checks pass.
@@ -11,7 +11,7 @@ Board: /tmp/verify-omp-project-status-20261221-opencode-chief-board/opencode/com
     Owner: team
     Updated: 2026-12-20T00:02:00.000Z
 COMMAND_RETURNED:
-Project status board (2 rows) - updated 2026-12-20T21:02:40.728Z
+Project status board (2 rows) - updated 2026-12-20T21:05:20.817Z
 Board: /tmp/verify-omp-project-status-20261221-opencode-chief-board/opencode/command-board.json
 #1 [pending] example: current state
     Waiting on review; next step is to merge after checks pass.
