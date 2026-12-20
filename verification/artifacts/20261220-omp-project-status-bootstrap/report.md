@@ -46,6 +46,11 @@ A public, MIT-licensed `omp-project-status` repo containing a small omp extensio
 - `verification/artifacts/20261220-omp-project-status-bootstrap/verify/migration-*.log` — migration CLI runs and error path.
 - `verification/artifacts/20261220-omp-project-status-bootstrap/visual-proof/verify-drive.png` — rendered terminal proof from the real run.
 - `verification/artifacts/20261220-omp-project-status-bootstrap/visual-proof/index.md` — capture command, timestamp, and limits.
+- `verification/artifacts/20261220-omp-project-status-bootstrap/pr-body-draft.md` — PR body draft based on `.github/pull_request_template.md` (Independent verifier section pending fresh r2 verifier).
+
+## r1 verifier fix
+
+The r1 independent verifier returned FAIL with a single blocker: no PR body draft existed. Added `pr-body-draft.md` with all template sections filled from the committed evidence above; its Independent verifier section stays honestly pending until a fresh r2 verifier fills its agent and verdict and validates it with `evidence-check pr`. Also tightened the `docs/rollout.md` wording about `export-pi` snapshot selection to match the implementation. The r1 verifier report remains untracked at `verification/artifacts/20261220-omp-project-status-bootstrap/verifier-report.md`, untouched, for the r2 verifier.
 
 Artifacts redact the owner home path as `<owner-home>`. No personal board content is committed; all test data is synthetic.
 
@@ -68,3 +73,4 @@ Artifacts redact the owner home path as `<owner-home>`. No personal board conten
 
 - `node enforce/evidence-check.mjs commits --repo . --range origin/main..HEAD --strict` — PASS (`evidence OK`), checked against final `origin/main..HEAD` with strict mode.
 - `bash <owner-home>/.agents/skills/chief-dispatch/scripts/check-repo-ready.sh .` — `READY` (see above).
+- `bash <owner-home>/.agents/skills/chief-dispatch/scripts/check-repo-ready.sh . --ship` — `READY` (ship mode).

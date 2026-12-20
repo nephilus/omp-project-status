@@ -23,7 +23,7 @@ Pi's `rpiv-todo` stores snapshots as session JSONL entries:
 }
 ```
 
-`export-pi` scans the session JSONL in order and uses the last valid snapshot. It maps `data.tasks` to canonical `rows` and keeps `id`, `subject`, `status`, `description`, `owner`, `metadata`, and `nextId`. Row `updatedAt` is set from the snapshot entry timestamp when valid, otherwise export time.
+`export-pi` scans the session JSONL in order and selects the last entry that structurally matches a `rpiv-todo-state` snapshot, then validates it. A malformed latest snapshot fails the export with an explicit error instead of falling back to an earlier entry. It maps `data.tasks` to canonical `rows` and keeps `id`, `subject`, `status`, `description`, `owner`, `metadata`, and `nextId`. Row `updatedAt` is set from the snapshot entry timestamp when valid, otherwise export time.
 
 `restore-pi` maps the board back to one `rpiv-todo-state` custom entry (`action: "restore"`, empty `params`, original `nextId`, tasks without board-only timestamps). A session header is included so the output is a standalone Pi session JSONL file.
 
