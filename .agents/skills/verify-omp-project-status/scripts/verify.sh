@@ -1,0 +1,425 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SKILL_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+ROOT="$(cd "$SKILL_DIR/../../.." && pwd)"
+SCRIPTS="$SCRIPT_DIR"
+VERIFY_RUN_ID="${VERIFY_RUN_ID:-verify-omp-project-status}"
+export VERIFY_RUN_ID
+ARTIFACT_DIR="$ROOT/verification/artifacts/$VERIFY_RUN_ID"
+LOG_DIR="$ARTIFACT_DIR/verify"
+VISUAL_DIR="$ARTIFACT_DIR/visual-proof"
+SCRATCH_BASE="${TMPDIR:-/tmp}"
+SCRATCH="$SCRATCH_BASE/verify-omp-project-status-$VERIFY_RUN_ID"
+ASSERT_LOG="$LOG_DIR/assertions.log"
+STEPS_LOG="$LOG_DIR/steps.tsv"
+CAPTURE_PROOF="${CAPTURE_PROOF:-$HOME/.agents/pstack/enforce/capture-proof}"
+
+usage() {
+  cat <<EOF
+usage: verify.sh <command>
+
+commands:
+  doctor                 read-only environment and repo readiness checks
+  drive [feature ...]    drive features: tool, command, migration, visual-proof (default: all)
+  all                    doctor, unit tests, all features, visual proof, cleanup
+  cleanup                remove scratch directory for this run id
+EOF
+}
+
+init_run() {
+  rm -rf "$SCRATCH"
+  mkdir -p "$LOG_DIR" "$VISUAL_DIR" "$SCRATCH"
+  : > "$ASSERT_LOG"
+  : > "$STEPS_LOG"
+  printf 'timestamp\tstep\texit\tcommand\n' >> "$STEPS_LOG"
+}
+
+ensure_run() {
+  mkdir -p "$LOG_DIR" "$VISUAL_DIR" "$SCRATCH"
+  touch "$ASSERT_LOG" "$STEPS_LOG"
+}
+
+ok() {
+  printf 'PASS %s %s\n' "$1" "$2" >> "$ASSERT_LOG"
+  printf 'PASS %s %s\n' "$1" "$2" >> "$LOG_DIR/doctor.log"
+}
+
+bad() {
+  printf 'FAIL %s %s\n' "$1" "$2" >> "$ASSERT_LOG"
+  printf 'FAIL %s %s\n' "$1" "$2" >> "$LOG_DIR/doctor.log"
+}
+
+doctor_checks() {
+  local failed=0
+  : > "$LOG_DIR/doctor.log"
+  {
+    printf 'run_id=%s\n' "$VERIFY_RUN_ID"
+    printf 'root=%s\n' "$ROOT"
+    printf 'scratch=%s\n' "$SCRATCH"
+    printf 'node=%s\n' "$(node --version 2>&1 || true)"
+    printf 'omp=%s\n' "$(command -v omp || true)"
+    printf 'omp_version=%s\n' "$(omp --version 2>&1 | head -n 1 || true)"
+    printf 'capture_proof=%s\n' "$CAPTURE_PROOF"
+  } >> "$LOG_DIR/doctor.log"
+
+  if [ "$(node -p 'Number(process.versions.node.split(".")[0])' 2>/dev/null || echo 0)" -ge 22 ]; then
+    ok "doctor.node" "Node >= 22 ($(node --version))"
+  else
+    bad "doctor.node" "Node >= 22 required, got $(node --version 2>&1 || echo missing)"; failed=1
+  fi
+  if command -v omp >/dev/null 2>&1; then
+    ok "doctor.omp" "omp on PATH"
+  else
+    bad "doctor.omp" "omp not found on PATH"; failed=1
+  fi
+  if [ -x "$CAPTURE_PROOF" ]; then
+    ok "doctor.capture-proof" "$CAPTURE_PROOF executable"
+  else
+    bad "doctor.capture-proof" "missing executable $CAPTURE_PROOF"; failed=1
+  fi
+
+  local rel
+  for rel in \
+    package.json \
+    src/board.js \
+    src/pi-todo.js \
+    src/extension.js \
+    bin/omp-project-status.mjs \
+    examples/board.example.json \
+    examples/pi-todo-session.example.jsonl \
+    README.md \
+    docs/rollout.md \
+    .pstack/evidence.yml \
+    enforce/evidence-check.mjs \
+    .github/workflows/evidence.yml \
+    .github/pull_request_template.md \
+    .agents/skills/verify-omp-project-status/SKILL.md; do
+    if [ -e "$ROOT/$rel" ]; then
+      ok "doctor.file.$rel" "exists"
+    else
+      bad "doctor.file.$rel" "missing"; failed=1
+    fi
+  done
+
+  if [ -x "$ROOT/enforce/evidence-check.mjs" ]; then
+    ok "doctor.evidence-check.exec" "executable"
+  else
+    bad "doctor.evidence-check.exec" "not executable"; failed=1
+  fi
+  if grep -q '^strict:[[:space:]]*true' "$ROOT/.pstack/evidence.yml"; then
+    ok "doctor.evidence.strict" "evidence.yml strict true"
+  else
+    bad "doctor.evidence.strict" "evidence.yml missing strict: true"; failed=1
+  fi
+  if grep -q 'evidence-check.mjs' "$ROOT/.github/workflows/evidence.yml"; then
+    ok "doctor.workflow" "workflow runs evidence-check.mjs"
+  else
+    bad "doctor.workflow" "workflow missing evidence-check.mjs"; failed=1
+  fi
+  if ! grep -R -n '/home/' "$ROOT/src" "$ROOT/bin" >/dev/null 2>&1; then
+    ok "doctor.no.personal-path" "src/ and bin/ contain no /home/ path"
+  else
+    bad "doctor.no.personal-path" "personal /home/ path found in src/ or bin/"; failed=1
+  fi
+  case "$SCRATCH" in
+    "$ROOT"*)
+      bad "doctor.scratch-outside" "scratch is inside repo: $SCRATCH"; failed=1 ;;
+    *)
+      ok "doctor.scratch-outside" "scratch outside repo: $SCRATCH" ;;
+  esac
+  printf 'doctor failed=%s\n' "$failed" >> "$LOG_DIR/doctor.log"
+  return "$failed"
+}
+
+run_step() {
+  local name="$1" logfile="$2"
+  shift 2
+  set +e
+  "$@" >"$logfile" 2>&1
+  local rc=$?
+  set -e
+  printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$rc" "$*" >> "$STEPS_LOG"
+  printf 'step %-26s exit=%s log=%s\n' "$name" "$rc" "$logfile"
+  return "$rc"
+}
+
+step_exit() {
+  awk -F '\t' -v n="$1" '$2 == n { code = $3 } END { if (code != "") print code }' "$STEPS_LOG"
+}
+
+assert_step() {
+  local name="$1" expected="${2:-0}" code
+  code="$(step_exit "$name")"
+  if [ -n "$code" ] && [ "$code" = "$expected" ]; then
+    ok "step:$name" "exit=$code"
+  else
+    bad "step:$name" "expected=$expected got=${code:-missing}"
+  fi
+}
+
+counts() {
+  local p f
+  p="$(grep -c '^PASS ' "$ASSERT_LOG" || true)"
+  f="$(grep -c '^FAIL ' "$ASSERT_LOG" || true)"
+  printf 'ASSERTIONS: %s passed, %s failed\n' "$p" "$f"
+  [ "$f" -eq 0 ]
+}
+
+run_omp_tool() {
+  local step="$1" args="$2" log="$LOG_DIR/$1.log"
+  local home="$SCRATCH/tool-home"
+  local profile="omp-project-status-verify-tool"
+  local board="$SCRATCH/tool-state/board.json"
+  run_step "$step" "$log" \
+    env -u OPENAI_API_KEY -u ANTHROPIC_API_KEY \
+      HOME="$home" \
+      OMP_PROFILE="$profile" \
+      OMP_PROJECT_STATUS_BOARD="$board" \
+      MOCK_LOG="$SCRATCH/mock-provider.log" \
+      MOCK_TOOL_NAME="project_status" \
+      MOCK_TOOL_ARGS="$args" \
+      omp --no-session --no-extensions \
+        -e "$ROOT/src/extension.js" \
+        -e "$SCRIPTS/mock-model.mjs" \
+        --model mock/mock-model \
+        -p "exercise project_status"
+}
+
+drive_tool() {
+  rm -rf "$SCRATCH/tool-home" "$SCRATCH/tool-state" "$SCRATCH/mock-provider.log"
+  mkdir -p "$SCRATCH/tool-home"
+  local board="$SCRATCH/tool-state/board.json"
+
+  run_omp_tool "omp-upsert" '{"action":"upsert","subject":"verify-project: initial state","status":"pending","description":"created by real omp extension tool call","owner":"owner-verify"}' || true
+  if [ -f "$board" ]; then cp "$board" "$LOG_DIR/board-after-upsert.json"; fi
+
+  run_omp_tool "omp-list" '{"action":"list"}' || true
+
+  run_omp_tool "omp-update" '{"action":"upsert","id":1,"subject":"verify-project: blocked state","status":"blocked","description":"updated by real omp extension tool call"}' || true
+  if [ -f "$board" ]; then cp "$board" "$LOG_DIR/board-after-update.json"; fi
+
+  run_omp_tool "omp-delete" '{"action":"delete","id":1}' || true
+  if [ -f "$board" ]; then cp "$board" "$LOG_DIR/board-after-delete.json"; fi
+
+  node "$SCRIPTS/checks.mjs" tool "$SCRATCH" "$LOG_DIR" "$ROOT"
+  redact_artifacts
+}
+
+drive_command() {
+  rm -rf "$SCRATCH/command-home" "$SCRATCH/command-state"
+  mkdir -p "$SCRATCH/command-home"
+  run_step "command-board-export" "$LOG_DIR/command-board-export.log" \
+    env HOME="$SCRATCH/command-home" \
+      node "$ROOT/bin/omp-project-status.mjs" export-pi \
+        --session "$ROOT/examples/pi-todo-session.example.jsonl" \
+        --out "$SCRATCH/command-state/command-board.json" || true
+
+  run_step "rpc-command" "$LOG_DIR/rpc-command-step.log" \
+    env -u OPENAI_API_KEY -u ANTHROPIC_API_KEY \
+      HOME="$SCRATCH/command-home" \
+      OMP_PROFILE="omp-project-status-verify-command" \
+      OMP_PROJECT_STATUS_BOARD="$SCRATCH/command-state/command-board.json" \
+      MOCK_LOG="$SCRATCH/command-mock.log" \
+      VERIFY_RPC_CWD="$ROOT" \
+      node "$SCRIPTS/rpc-drive.mjs" \
+        --out "$LOG_DIR/rpc-output.log" \
+        --err "$LOG_DIR/rpc-stderr.log" \
+        --extension "$ROOT/src/extension.js" \
+        --mock "$SCRIPTS/mock-model.mjs" \
+        --command "/project-status" || true
+
+  node "$SCRIPTS/checks.mjs" command "$SCRATCH" "$LOG_DIR" "$ROOT"
+  redact_artifacts
+}
+
+drive_migration() {
+  mkdir -p "$SCRATCH/migration/home"
+  local mig="$SCRATCH/migration"
+  local home="$mig/home"
+  run_step "migration-export" "$LOG_DIR/migration-export.log" \
+    env HOME="$home" node "$ROOT/bin/omp-project-status.mjs" export-pi \
+      --session "$ROOT/examples/pi-todo-session.example.jsonl" \
+      --out "$mig/mig-state/board.json" || true
+  run_step "migration-show" "$LOG_DIR/migration-show.log" \
+    env HOME="$home" node "$ROOT/bin/omp-project-status.mjs" show \
+      --board "$mig/mig-state/board.json" || true
+  run_step "migration-restore" "$LOG_DIR/migration-restore.log" \
+    env HOME="$home" node "$ROOT/bin/omp-project-status.mjs" restore-pi \
+      --board "$mig/mig-state/board.json" \
+      --out "$mig/pi-restored.jsonl" \
+      --cwd "/tmp/verify-cwd" || true
+  run_step "migration-reexport" "$LOG_DIR/migration-reexport.log" \
+    env HOME="$home" node "$ROOT/bin/omp-project-status.mjs" export-pi \
+      --session "$mig/pi-restored.jsonl" \
+      --out "$mig/mig-state2/board.json" || true
+  printf '{"type":"session","version":3,"id":"no-snapshot"}\n' > "$mig/no-snapshot.jsonl"
+  run_step "migration-no-snapshot" "$LOG_DIR/migration-no-snapshot.log" \
+    env HOME="$home" node "$ROOT/bin/omp-project-status.mjs" export-pi \
+      --session "$mig/no-snapshot.jsonl" \
+      --out "$mig/no-snapshot-board.json" || true
+
+  node "$SCRIPTS/checks.mjs" migration "$SCRATCH" "$LOG_DIR" "$ROOT"
+  redact_artifacts
+}
+
+redact_artifacts() {
+  if [ -z "${HOME:-}" ]; then return 0; fi
+  find "$LOG_DIR" "$VISUAL_DIR" -type f \
+    \( -name '*.log' -o -name '*.tsv' -o -name '*.txt' -o -name '*.md' -o -name '*.json' -o -name '*.jsonl' \) \
+    -print0 2>/dev/null |
+    while IFS= read -r -d '' file; do
+      sed -i "s|${HOME}|<owner-home>|g" "$file"
+    done
+}
+
+write_summary() {
+  local summary="$LOG_DIR/summary.txt"
+  local mig="$SCRATCH/migration"
+  local board_after="$LOG_DIR/board-after-upsert.json"
+  {
+    printf 'omp-project-status verification run %s\n' "$VERIFY_RUN_ID"
+    printf 'captured %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    printf '\n== environment / doctor ==\n'
+    grep -E '^(run_id|root|node|omp|omp_version|capture_proof|PASS doctor\.(node|omp|capture-proof|evidence\.strict|workflow|no\.personal-path|scratch-outside)|doctor failed)' \
+      "$LOG_DIR/doctor.log" 2>/dev/null || true
+    printf '\n== steps (exit and command) ==\n'
+    awk -F '\t' 'NR==1 { print "timestamp\tstep\texit\tcommand"; next } { cmd=$4; if (length(cmd) > 86) cmd=substr(cmd,1,86) "..."; print $1 "\t" $2 "\t" $3 "\t" cmd }' \
+      "$STEPS_LOG" 2>/dev/null || true
+    printf '\n== unit tests (tail) ==\n'
+    tail -n 12 "$LOG_DIR/unit-tests.log" 2>/dev/null || true
+    printf '\n== key assertions (%s passed, %s failed) ==\n' \
+      "$(grep -c '^PASS ' "$ASSERT_LOG" || true)" "$(grep -c '^FAIL ' "$ASSERT_LOG" || true)"
+    grep -E '^(PASS|FAIL) (tool\.|command\.|migration\.|visual\.|step:unit-tests|doctor\.(node|omp|capture-proof|evidence\.strict|workflow|no\.personal-path|scratch-outside))' \
+      "$ASSERT_LOG" 2>/dev/null || true
+    printf '\n== real omp extension tool call: upsert ==\n'
+    cat "$LOG_DIR/omp-upsert.log" 2>/dev/null || true
+    printf '\n== real omp extension tool call: list ==\n'
+    cat "$LOG_DIR/omp-list.log" 2>/dev/null || true
+    printf '\n== canonical board JSON after upsert ==\n'
+    cat "$board_after" 2>/dev/null || true
+    printf '\n== real omp RPC /project-status ==\n'
+    node -e '
+      const fs = require("node:fs");
+      const lines = fs.readFileSync(process.argv[1], "utf8").split("\n");
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const event = JSON.parse(line);
+          if (event.type === "available_commands_update") {
+            const cmd = (event.commands || []).find((item) => item.name === "project-status");
+            if (cmd) console.log(`registered command: /project-status - ${cmd.description}`);
+          }
+          if (event.type === "extension_ui_request" && event.method === "notify" && /Project status board/.test(event.message || "")) {
+            console.log(event.message);
+          }
+          if (event.type === "prompt_result") console.log(`prompt_result: ${line}`);
+        } catch {}
+      }
+    ' "$LOG_DIR/rpc-output.log" 2>/dev/null || true
+    printf '\n== migration CLI ==\n'
+    cat "$LOG_DIR/migration-export.log" 2>/dev/null || true
+    cat "$LOG_DIR/migration-show.log" 2>/dev/null || true
+    cat "$LOG_DIR/migration-restore.log" 2>/dev/null || true
+    printf '\n== restored Pi session entry (truncated) ==\n'
+    if [ -f "$mig/pi-restored.jsonl" ]; then
+      sed -n '2p' "$mig/pi-restored.jsonl" | cut -c1-360
+    fi
+  } | sed "s|${HOME}|<owner-home>|g" > "$summary"
+}
+
+drive_visual() {
+  write_summary
+  run_step "visual-capture" "$LOG_DIR/capture-proof.log" \
+    "$CAPTURE_PROOF" terminal \
+      --input "$LOG_DIR/summary.txt" \
+      --out "$VISUAL_DIR/verify-drive.png" \
+      --title "omp-project-status verification ($VERIFY_RUN_ID)" \
+      --max-lines 320 \
+      --width 1180 \
+      --font-size 11 || true
+
+  cat > "$VISUAL_DIR/index.md" <<EOF
+# Visual proof - $VERIFY_RUN_ID
+
+- \`verify-drive.png\` - rendered terminal proof of the real verification outputs.
+
+  - Capture command: \`$CAPTURE_PROOF terminal --input $LOG_DIR/summary.txt --out $VISUAL_DIR/verify-drive.png --title "omp-project-status verification ($VERIFY_RUN_ID)" --max-lines 320 --width 1180 --font-size 11\`
+  - Captured at: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+  - Source text: \`verify/summary.txt\`, assembled from the actual logs in \`verify/\` (omp print-mode extension tool calls, canonical board JSON, RPC \`/project-status\` output, migration CLI output, isolated profile layout).
+  - Limits: headless print/RPC/CLI outputs rendered to a terminal-style PNG; not an interactive TUI screenshot. Host Pi resume against real \`~/.pi\` state was not run.
+EOF
+  sed -i "s|${HOME}|<owner-home>|g" "$VISUAL_DIR/index.md"
+
+  node "$SCRIPTS/checks.mjs" visual-proof "$SCRATCH" "$LOG_DIR" "$ROOT"
+  redact_artifacts
+}
+
+cleanup_run() {
+  case "$SCRATCH" in
+    "$ROOT"*)
+      printf 'refusing to remove scratch inside repo: %s\n' "$SCRATCH" >&2
+      return 1 ;;
+  esac
+  rm -rf "$SCRATCH"
+  printf 'cleaned scratch %s\n' "$SCRATCH"
+}
+
+cmd="${1:-help}"
+shift || true
+
+case "$cmd" in
+  doctor)
+    init_run
+    if doctor_checks; then counts; else counts || true; exit 1; fi
+    ;;
+  drive)
+    ensure_run
+    features=("$@")
+    if [ "${#features[@]}" -eq 0 ]; then features=(tool command migration visual-proof); fi
+    failed=0
+    for feature in "${features[@]}"; do
+      case "$feature" in
+        all)
+          drive_tool || failed=1
+          drive_command || failed=1
+          drive_migration || failed=1
+          drive_visual || failed=1
+          ;;
+        tool) drive_tool || failed=1 ;;
+        command) drive_command || failed=1 ;;
+        migration) drive_migration || failed=1 ;;
+        visual-proof) drive_visual || failed=1 ;;
+        *) printf 'unknown feature: %s\n' "$feature" >&2; usage; exit 2 ;;
+      esac
+    done
+    counts || exit 1
+    exit "$failed"
+    ;;
+  all)
+    init_run
+    failed=0
+    doctor_checks || failed=1
+    run_step "unit-tests" "$LOG_DIR/unit-tests.log" npm --prefix "$ROOT" test || true
+    assert_step "unit-tests" 0
+    drive_tool || failed=1
+    drive_command || failed=1
+    drive_migration || failed=1
+    drive_visual || failed=1
+    cleanup_run || failed=1
+    counts || exit 1
+    exit "$failed"
+    ;;
+  cleanup)
+    cleanup_run
+    ;;
+  help|--help|-h)
+    usage
+    ;;
+  *)
+    printf 'unknown command: %s\n' "$cmd" >&2
+    usage
+    exit 2
+    ;;
+esac

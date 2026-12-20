@@ -1,0 +1,29 @@
+{
+  "name": "omp-project-status",
+  "version": "0.1.0",
+  "description": "OMP extension and migration CLI for a static, file-backed project status board",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "omp-project-status": "./bin/omp-project-status.mjs"
+  },
+  "pi": {
+    "extensions": ["./src/extension.js"]
+  },
+  "files": [
+    "bin",
+    "src",
+    "docs",
+    "examples",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "example": "node bin/omp-project-status.mjs show --board examples/board.example.json",
+    "export-example": "node bin/omp-project-status.mjs export-pi --session examples/pi-todo-session.example.jsonl --out /tmp/omp-project-status-example-board.json"
+  }
+}
