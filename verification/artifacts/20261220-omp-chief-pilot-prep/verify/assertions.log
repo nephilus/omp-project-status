@@ -1,0 +1,92 @@
+PASS doctor.node Node >= 22 (v26.13.1)
+PASS doctor.omp omp on PATH
+PASS doctor.capture-proof <owner-home>/.agents/pstack/enforce/capture-proof executable
+PASS doctor.file.package.json exists
+PASS doctor.file.src/board.js exists
+PASS doctor.file.src/pi-todo.js exists
+PASS doctor.file.src/extension.js exists
+PASS doctor.file.bin/omp-project-status.mjs exists
+PASS doctor.file.examples/board.example.json exists
+PASS doctor.file.examples/pi-todo-session.example.jsonl exists
+PASS doctor.file.examples/pi-todo-session-deleted.example.jsonl exists
+PASS doctor.file.pilot/stage-chief-profile.mjs exists
+PASS doctor.file.pilot/omp-chief exists
+PASS doctor.file.pilot/AGENTS.omp-chief.overlay.md exists
+PASS doctor.file.README.md exists
+PASS doctor.file.docs/rollout.md exists
+PASS doctor.file.docs/chief-pilot.md exists
+PASS doctor.file..pstack/evidence.yml exists
+PASS doctor.file.enforce/evidence-check.mjs exists
+PASS doctor.file..github/workflows/evidence.yml exists
+PASS doctor.file..github/pull_request_template.md exists
+PASS doctor.file..agents/skills/verify-omp-project-status/SKILL.md exists
+PASS doctor.evidence-check.exec executable
+PASS doctor.evidence.strict evidence.yml strict true
+PASS doctor.workflow workflow runs evidence-check.mjs
+PASS doctor.no.personal-path src/ and bin/ contain no /home/ path
+PASS doctor.scratch-outside scratch outside repo: /var/tmp/verify-omp-project-status-20261220-omp-chief-pilot-prep
+PASS step:unit-tests exit=0
+PASS tool.step.omp-upsert expected exit 0, got 0
+PASS tool.step.omp-list expected exit 0, got 0
+PASS tool.step.omp-update expected exit 0, got 0
+PASS tool.step.omp-delete expected exit 0, got 0
+PASS tool.upsert.output real omp print output contains extension tool result and mock completion
+PASS tool.list.output real omp list output shows the persisted row
+PASS tool.update.output real omp update output shows edited row
+PASS tool.delete.output real omp delete output shows removed row
+PASS tool.mock.provider.called mock provider received omp toolResult from real tool execution
+PASS tool.upsert.board board-after-upsert.json matches expected canonical row
+PASS tool.update.board board-after-update.json preserves owner and nextId while updating fields
+PASS tool.delete.board board-after-delete.json has no rows and keeps nextId
+PASS tool.file.mode.0600 board file mode 600
+PASS tool.parent.mode.0700 board dir mode 700
+PASS tool.isolated.profile isolated profile state at /var/tmp/verify-omp-project-status-20261220-omp-chief-pilot-prep/tool-home/.omp/profiles/omp-project-status-verify-tool
+PASS command.step expected rpc-drive exit 0, got 0
+PASS command.registered RPC output names project-status command
+PASS command.notify.output RPC notify event contains rendered board with both rows and board path
+PASS command.prompt.result RPC mode returned prompt_result
+PASS migration.step.migration-export expected exit 0, got 0
+PASS migration.step.migration-show expected exit 0, got 0
+PASS migration.step.migration-restore expected exit 0, got 0
+PASS migration.step.migration-reexport expected exit 0, got 0
+PASS migration.error.step expected exit 1 for empty Pi session, got 1
+PASS migration.export.output export-pi summary reports 2 rows and nextId=3
+PASS migration.show.output show prints both exported rows
+PASS migration.board exported board preserves tasks, metadata, and nextId from latest snapshot
+PASS migration.board.modes exported board file 0600 in new 0700 parent
+PASS migration.restore.output restore-pi summary reports 2 rows and nextId=3
+PASS migration.restore.session restored JSONL has Pi session header and rpiv-todo-state entry
+PASS migration.restore.mode restored session mode 600
+PASS migration.roundtrip.board re-exported board preserves rows and nextId through Pi snapshot round-trip
+PASS migration.error.message empty Pi session error is explicit
+PASS migration.deleted.step.migration-deleted-lossless expected exit 0, got 0
+PASS migration.deleted.step.migration-deleted-export expected exit 0, got 0
+PASS migration.deleted.step.migration-deleted-show expected exit 0, got 0
+PASS migration.deleted.step.migration-deleted-restore expected exit 0, got 0
+PASS migration.deleted.step.migration-deleted-reexport expected exit 0, got 0
+PASS migration.deleted.lossless default export keeps deleted tombstones (4 rows, nextId=18)
+PASS migration.deleted.filtered --exclude-deleted omits tombstones and preserves ids and nextId
+PASS migration.deleted.show show displays only the two live rows
+PASS migration.deleted.restore restore-pi emits only kept rows with nextId 18
+PASS migration.deleted.reexport deleted-filtered board round-trips through restore-pi and re-export
+PASS pilot.step.pilot-stage expected exit 0, got 0
+PASS pilot.step.pilot-stage-backup expected exit 0, got 0
+PASS pilot.step.pilot-stage-idempotent expected exit 0, got 0
+PASS pilot.step.pilot-launcher expected exit 0, got 0
+PASS pilot.step.pilot-omp-profile-tool expected exit 0, got 0
+PASS pilot.refuse.no-target staging without --target-home/--profile-dir must exit 2, got 2
+PASS pilot.refuse.no-target.message refusal names missing explicit target
+PASS pilot.refuse.untouched-home HOME passed to the script stays untouched
+PASS pilot.refuse.root staging --target-home / is refused
+PASS pilot.config.mode config mode 600, agent dir 700
+PASS pilot.config.content config has Chief model, compaction mapping, and memory off without omp reserveTokens trap
+PASS pilot.config.no-worker-extras staged agent dir entries: config.yml
+PASS pilot.backup.made backup file count 1; config restored to desired content
+PASS pilot.idempotent.unchanged second identical staging run reports unchanged
+PASS pilot.launcher.args launcher runs profile chief with NONO_NO_PROXY=1
+PASS pilot.launcher.default-binary launcher defaults to /usr/sbin/omp and passes --profile
+PASS pilot.profile-extension.tool real omp --profile chief discovered extensions/omp-project-status.js and ran project_status
+PASS visual.capture.step capture-proof exit 0
+PASS visual.summary summary size 15228
+PASS visual.png png size 655441, magic 89504e470d0a1a0a
+PASS visual.index visual-proof/index.md documents capture

@@ -1,0 +1,16 @@
+error: Refusing to write without --target-home or --profile-dir
+
+usage:
+  pilot/stage-chief-profile.mjs --target-home <dir> [--profile chief]
+  pilot/stage-chief-profile.mjs --profile-dir <dir>
+
+Creates the isolated omp Chief profile skeleton (config.yml only). Exactly one
+of --target-home or --profile-dir is required; nothing is written to a real
+HOME unless it is passed explicitly.
+
+--target-home <dir>   agent dir is <dir>/.omp/profiles/<profile>/agent
+--profile-dir <dir>   writes directly into the given agent dir
+--profile <name>      named profile for --target-home (default: chief)
+
+Existing config.yml is backed up as config.yml.bak-<UTC timestamp> before
+replacement; an identical config is left untouched.

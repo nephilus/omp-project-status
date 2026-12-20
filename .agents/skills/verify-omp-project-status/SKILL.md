@@ -5,7 +5,7 @@ description: Drive the omp-project-status extension inside an isolated omp proce
 
 # Verify omp-project-status
 
-Drives the real surfaces: an isolated `omp` process loads `src/extension.js` with an offline mock model provider and executes the `project_status` tool (upsert, list, update, delete); `omp --mode rpc` executes the registered `/project-status` command; and the CLI runs `export-pi` -> board JSON -> `restore-pi` -> re-export on the synthetic Pi fixture. No network, no real provider key, no `~/.pi` access, and no writes outside the scratch directory and verification artifacts.
+Drives the real surfaces: an isolated `omp` process loads `src/extension.js` with an offline mock model provider and executes the `project_status` tool (upsert, list, update, delete); `omp --mode rpc` executes the registered `/project-status` command; the CLI runs `export-pi` -> board JSON -> `restore-pi` -> re-export on the synthetic Pi fixtures (including `--exclude-deleted`); and `pilot/` scripts stage the Chief profile/launcher in a temp HOME, with real omp `--profile chief` extension auto-discovery. No network, no real provider key, no `~/.pi`/`~/.omp` access, and no writes outside the scratch directory and verification artifacts.
 
 See "Does not cover" for the host Pi and interactive TUI limits.
 
@@ -26,6 +26,7 @@ bash .agents/skills/verify-omp-project-status/scripts/verify.sh doctor
 bash .agents/skills/verify-omp-project-status/scripts/verify.sh drive tool
 bash .agents/skills/verify-omp-project-status/scripts/verify.sh drive command
 bash .agents/skills/verify-omp-project-status/scripts/verify.sh drive migration
+bash .agents/skills/verify-omp-project-status/scripts/verify.sh drive pilot
 bash .agents/skills/verify-omp-project-status/scripts/verify.sh drive visual-proof
 bash .agents/skills/verify-omp-project-status/scripts/verify.sh cleanup
 ```
@@ -44,11 +45,12 @@ Read-only environment/repo check. Requires Node >= 22, `omp` on `PATH`, and `~/.
 bash .agents/skills/verify-omp-project-status/scripts/verify.sh drive [feature ...]
 ```
 
-With no names, runs `tool`, `command`, `migration`, `visual-proof` in that order. With names, runs only those features. Each feature appends to `verify/steps.tsv` and `verify/assertions.log`, then runs `scripts/checks.mjs` for structured assertions.
+With no names, runs `tool`, `command`, `migration`, `pilot`, `visual-proof` in that order. With names, runs only those features. Each feature appends to `verify/steps.tsv` and `verify/assertions.log`, then runs `scripts/checks.mjs` for structured assertions.
 
 - `tool`: creates isolated `HOME`, `OMP_PROFILE=omp-project-status-verify-tool`, `OMP_PROJECT_STATUS_BOARD=<scratch>/state/board.json`, and `MOCK_LOG`. Runs four real `omp --no-session --no-extensions -e src/extension.js -e scripts/mock-model.mjs --model mock/mock-model -p ...` processes. The mock provider emits a `toolCall` for `project_status` with `MOCK_TOOL_ARGS`; after omp executes the tool, the mock provider final text echoes the tool result (`TOOL_RESULT: ... MOCK_DONE`) to stdout and logs the context. Sequence: upsert row 1, list, update row 1, delete row 1. Checks stdout text, the mock provider `toolResult`, board JSON snapshots after each step, `0600` file in `0700` parent, and isolated profile state. Details in `features/extension-tool.md`.
 - `command`: exports the synthetic Pi fixture to `<scratch>/state/command-board.json`, then `scripts/rpc-drive.mjs` starts `omp --mode rpc` with the extension and sends a `/project-status` prompt, capturing RPC events until `prompt_result`. Checks the notify payload contains the rendered board and both rows. Details in `features/extension-command.md`.
-- `migration`: runs `bin/omp-project-status.mjs` export-pi, show, restore-pi, re-export, plus the empty-session failure case; checks board JSON, Pi session JSONL shape, file modes, and round-trip equality. Details in `features/migration-cli.md`.
+- `migration`: runs `bin/omp-project-status.mjs` export-pi (lossless and `--exclude-deleted`), show, restore-pi, re-export, plus the empty-session failure case; checks board JSON, Pi session JSONL shape, file modes, and round-trip equality. Details in `features/migration-cli.md`.
+- `pilot`: invokes `pilot/stage-chief-profile.mjs` with no target and `/` (both must refuse without writing), stages into a temp HOME, injects drift to prove backup + restore, re-runs to prove idempotence, checks launcher argv/env with a fake omp binary, symlinks `src/extension.js` into `<profile>/agent/extensions/`, and runs real `omp --profile chief` with the mock provider to prove profile extension auto-discovery and a real `project_status` tool call. Details in `features/chief-pilot.md`.
 - `visual-proof`: assembles `verify/summary.txt` from the real logs and renders `visual-proof/verify-drive.png` with `capture-proof terminal`; writes `visual-proof/index.md`; checks PNG magic/size and index.
 
 ## Evidence
@@ -82,10 +84,12 @@ Removes only `${TMPDIR:-/tmp}/verify-omp-project-status-<run-id>`; it refuses a 
 - `.agents/skills/verify-omp-project-status/scripts/verify.sh` — entry point: `doctor`, `drive [feature ...]`, `all`, `cleanup`.
 - `.agents/skills/verify-omp-project-status/scripts/mock-model.mjs` — offline mock omp provider extension (`@oh-my-pi/pi-ai/compat`), configured by `MOCK_TOOL_NAME`, `MOCK_TOOL_ARGS`, `MOCK_LOG`.
 - `.agents/skills/verify-omp-project-status/scripts/rpc-drive.mjs` — spawns `omp --mode rpc`, sends `/project-status`, writes raw event log and waits for `prompt_result`.
-- `.agents/skills/verify-omp-project-status/scripts/checks.mjs` — parses logs/snapshots and writes `PASS`/`FAIL` assertions for `tool`, `command`, `migration`, `visual-proof`.
+- `.agents/skills/verify-omp-project-status/scripts/checks.mjs` — parses logs/snapshots and writes `PASS`/`FAIL` assertions for `tool`, `command`, `migration`, `pilot`, `visual-proof`.
 - `examples/pi-todo-session.example.jsonl` — tiny synthetic Pi session fixture with an old and a latest `rpiv-todo-state` snapshot plus unrelated entries.
+- `examples/pi-todo-session-deleted.example.jsonl` — synthetic fixture with pending rows and `deleted` tombstones for `--exclude-deleted`.
+- `pilot/stage-chief-profile.mjs`, `pilot/omp-chief`, `pilot/AGENTS.omp-chief.overlay.md` — temp-HOME Chief profile staging, unsandboxed launcher wrapper, proposed AGENTS overlay.
 - `examples/board.example.json` — synthetic canonical board used by `npm run example`.
-- Feature details live in `features/`: `extension-tool.md`, `extension-command.md`, `migration-cli.md`, `evidence-check.md`, with the map in `features/README.md`.
+- Feature details live in `features/`: `extension-tool.md`, `extension-command.md`, `migration-cli.md`, `chief-pilot.md`, `evidence-check.md`, with the map in `features/README.md`.
 
 ## Does not cover
 
@@ -94,3 +98,4 @@ Removes only `${TMPDIR:-/tmp}/verify-omp-project-status-<run-id>`; it refuses a 
 - Interactive TUI visual inspection: tool and command are driven headlessly (print mode and RPC notify); the rendered PNG is terminal proof from real output, not a screenshot of an interactive TUI window.
 - Package-manager installation (`omp` plugin install/link), real model providers, and network access.
 - Concurrent-writer locking: the store is atomic replace but single-writer/last-write-wins by design.
+- Host apply of the Chief pilot: real `~/.omp` writes, real `/usr/sbin/omp` unsandboxed launch, Moshi `chief.json` source/session switching, live model/provider auth, MCP `goalie` merge, extension symlinks/copies from the default omp profile, and `~/.agents/AGENTS.md` overlay application are owner-run host steps documented in `docs/chief-pilot.md` and not executed by verification. The real omp profile extension discovery and temp HOME staging are verified; profile launcher invocation against `/usr/sbin/omp` and Moshi wiring are not.

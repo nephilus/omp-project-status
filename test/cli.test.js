@@ -10,6 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 const bin = join(root, "bin", "omp-project-status.mjs");
 const fixture = join(root, "examples", "pi-todo-session.example.jsonl");
+const deletedFixture = join(root, "examples", "pi-todo-session-deleted.example.jsonl");
 
 function run(args, options = {}) {
   return spawnSync(process.execPath, [bin, ...args], {
@@ -75,6 +76,55 @@ test("CLI export, show, and restore round-trip on the synthetic fixture", () => 
       reexportedBoard.rows.map(({ updatedAt, ...row }) => row),
       board.rows.map(({ updatedAt, ...row }) => row),
     );
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("CLI export-pi keeps deleted rows by default and --exclude-deleted drops tombstones", () => {
+  const tmp = tempDir();
+  try {
+    const home = join(tmp, "home");
+    const losslessPath = join(tmp, "state-lossless", "board.json");
+    const filteredPath = join(tmp, "state-filtered", "board.json");
+    const restoredPath = join(tmp, "restored-deleted.jsonl");
+
+    const lossless = run(["export-pi", "--session", deletedFixture, "--out", losslessPath], { home });
+    assert.equal(lossless.status, 0, lossless.stderr);
+    const losslessBoard = JSON.parse(readFileSync(losslessPath, "utf8"));
+    assert.deepEqual(losslessBoard.rows.map((row) => row.id), [1, 2, 11, 12]);
+    assert.equal(losslessBoard.rows[2].status, "deleted");
+    assert.equal(losslessBoard.nextId, 18);
+
+    const filtered = run(
+      ["export-pi", "--session", deletedFixture, "--out", filteredPath, "--exclude-deleted"],
+      { home },
+    );
+    assert.equal(filtered.status, 0, filtered.stderr);
+    assert.match(filtered.stdout, /Exported 2 rows/);
+    assert.match(filtered.stdout, /nextId=18/);
+    const filteredBoard = JSON.parse(readFileSync(filteredPath, "utf8"));
+    assert.deepEqual(filteredBoard.rows.map((row) => row.id), [1, 2]);
+    assert.equal(filteredBoard.nextId, 18);
+
+    const restored = run(
+      ["restore-pi", "--board", filteredPath, "--out", restoredPath, "--cwd", tmp],
+      { home },
+    );
+    assert.equal(restored.status, 0, restored.stderr);
+    const reexportPath = join(tmp, "state-reexport", "board.json");
+    const reexported = run(
+      ["export-pi", "--session", restoredPath, "--out", reexportPath, "--exclude-deleted"],
+      { home },
+    );
+    assert.equal(reexported.status, 0, reexported.stderr);
+    const reexportedBoard = JSON.parse(readFileSync(reexportPath, "utf8"));
+    assert.deepEqual(reexportedBoard.rows.map((row) => row.id), [1, 2]);
+    assert.equal(reexportedBoard.nextId, 18);
+
+    const badFlag = run(["export-pi", "--exclude-deleted=yes"], { home });
+    assert.equal(badFlag.status, 2);
+    assert.match(badFlag.stderr, /does not take a value/);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
