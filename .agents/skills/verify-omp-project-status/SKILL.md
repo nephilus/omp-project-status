@@ -1,0 +1,96 @@
+---
+name: verify-omp-project-status
+description: Drive the omp-project-status extension inside an isolated omp process, its RPC /project-status command, and the Pi migration CLI round-trip, then capture rendered terminal visual proof. Use when changing src/board.js, src/pi-todo.js, src/extension.js, bin/omp-project-status.mjs, or their state format.
+---
+
+# Verify omp-project-status
+
+Drives the real surfaces: an isolated `omp` process loads `src/extension.js` with an offline mock model provider and executes the `project_status` tool (upsert, list, update, delete); `omp --mode rpc` executes the registered `/project-status` command; and the CLI runs `export-pi` -> board JSON -> `restore-pi` -> re-export on the synthetic Pi fixture. No network, no real provider key, no `~/.pi` access, and no writes outside the scratch directory and verification artifacts.
+
+See "Does not cover" for the host Pi and interactive TUI limits.
+
+## Launch
+
+From the repository root, run doctor, unit tests, every feature, visual proof capture, and cleanup:
+
+```sh
+VERIFY_RUN_ID=<run-id> bash .agents/skills/verify-omp-project-status/scripts/verify.sh all
+```
+
+`<run-id>` names `verification/artifacts/<run-id>/`; for this work unit use `20261220-omp-project-status-bootstrap`. Scratch lives at `${TMPDIR:-/tmp}/verify-omp-project-status-<run-id>` and is removed by `cleanup`. Evidence stays under `verification/artifacts/<run-id>/verify/` and `verification/artifacts/<run-id>/visual-proof/`.
+
+Step-by-step:
+
+```sh
+bash .agents/skills/verify-omp-project-status/scripts/verify.sh doctor
+bash .agents/skills/verify-omp-project-status/scripts/verify.sh drive tool
+bash .agents/skills/verify-omp-project-status/scripts/verify.sh drive command
+bash .agents/skills/verify-omp-project-status/scripts/verify.sh drive migration
+bash .agents/skills/verify-omp-project-status/scripts/verify.sh drive visual-proof
+bash .agents/skills/verify-omp-project-status/scripts/verify.sh cleanup
+```
+
+## Doctor
+
+```sh
+bash .agents/skills/verify-omp-project-status/scripts/verify.sh doctor
+```
+
+Read-only environment/repo check. Requires Node >= 22, `omp` on `PATH`, and `~/.agents/pstack/enforce/capture-proof` (override with `CAPTURE_PROOF`). Checks required repo files, `enforce/evidence-check.mjs` executable, `.pstack/evidence.yml` `strict: true`, workflow wiring, no `/home/` path in `src/` or `bin/`, and scratch outside the repo. Writes `verify/doctor.log` and `PASS`/`FAIL` lines to `verify/assertions.log`; exit 0 means worth driving.
+
+## Drive
+
+```sh
+bash .agents/skills/verify-omp-project-status/scripts/verify.sh drive [feature ...]
+```
+
+With no names, runs `tool`, `command`, `migration`, `visual-proof` in that order. With names, runs only those features. Each feature appends to `verify/steps.tsv` and `verify/assertions.log`, then runs `scripts/checks.mjs` for structured assertions.
+
+- `tool`: creates isolated `HOME`, `OMP_PROFILE=omp-project-status-verify-tool`, `OMP_PROJECT_STATUS_BOARD=<scratch>/state/board.json`, and `MOCK_LOG`. Runs four real `omp --no-session --no-extensions -e src/extension.js -e scripts/mock-model.mjs --model mock/mock-model -p ...` processes. The mock provider emits a `toolCall` for `project_status` with `MOCK_TOOL_ARGS`; after omp executes the tool, the mock provider final text echoes the tool result (`TOOL_RESULT: ... MOCK_DONE`) to stdout and logs the context. Sequence: upsert row 1, list, update row 1, delete row 1. Checks stdout text, the mock provider `toolResult`, board JSON snapshots after each step, `0600` file in `0700` parent, and isolated profile state. Details in `features/extension-tool.md`.
+- `command`: exports the synthetic Pi fixture to `<scratch>/state/command-board.json`, then `scripts/rpc-drive.mjs` starts `omp --mode rpc` with the extension and sends a `/project-status` prompt, capturing RPC events until `prompt_result`. Checks the notify payload contains the rendered board and both rows. Details in `features/extension-command.md`.
+- `migration`: runs `bin/omp-project-status.mjs` export-pi, show, restore-pi, re-export, plus the empty-session failure case; checks board JSON, Pi session JSONL shape, file modes, and round-trip equality. Details in `features/migration-cli.md`.
+- `visual-proof`: assembles `verify/summary.txt` from the real logs and renders `visual-proof/verify-drive.png` with `capture-proof terminal`; writes `visual-proof/index.md`; checks PNG magic/size and index.
+
+## Evidence
+
+Under `verification/artifacts/<run-id>/`:
+
+- `verify/doctor.log` — environment and readiness checks.
+- `verify/unit-tests.log` — `npm test` output (in `all`).
+- `verify/steps.tsv` — timestamp, step name, exit code, exact command for every subprocess.
+- `verify/assertions.log` — every PASS/FAIL assertion with a short detail.
+- `verify/omp-upsert.log`, `omp-list.log`, `omp-update.log`, `omp-delete.log` — real omp print output including tool results.
+- `verify/board-after-upsert.json`, `board-after-update.json`, `board-after-delete.json` — actual store snapshots.
+- `verify/rpc-output.log`, `rpc-stderr.log` — raw RPC events for `/project-status`.
+- `verify/migration-*.log` — CLI outputs and error case.
+- `verify/summary.txt` — rendered source text assembled from the logs.
+- `visual-proof/verify-drive.png` — rendered terminal proof of real output.
+- `visual-proof/index.md` — file description, capture command, timestamp, limits.
+
+Every check comes from a real `omp` process, CLI process, or the store file it wrote. The only simulated piece is the model provider (`scripts/mock-model.mjs`), which calls real registered omp tools with fixed arguments and logs the real tool results; it makes no network requests.
+
+## Cleanup
+
+```sh
+bash .agents/skills/verify-omp-project-status/scripts/verify.sh cleanup
+```
+
+Removes only `${TMPDIR:-/tmp}/verify-omp-project-status-<run-id>`; it refuses a scratch path inside the repo. Artifacts under `verification/artifacts/<run-id>/` are never removed. `all` runs cleanup even when a feature fails.
+
+## Helpers
+
+- `.agents/skills/verify-omp-project-status/scripts/verify.sh` — entry point: `doctor`, `drive [feature ...]`, `all`, `cleanup`.
+- `.agents/skills/verify-omp-project-status/scripts/mock-model.mjs` — offline mock omp provider extension (`@oh-my-pi/pi-ai/compat`), configured by `MOCK_TOOL_NAME`, `MOCK_TOOL_ARGS`, `MOCK_LOG`.
+- `.agents/skills/verify-omp-project-status/scripts/rpc-drive.mjs` — spawns `omp --mode rpc`, sends `/project-status`, writes raw event log and waits for `prompt_result`.
+- `.agents/skills/verify-omp-project-status/scripts/checks.mjs` — parses logs/snapshots and writes `PASS`/`FAIL` assertions for `tool`, `command`, `migration`, `visual-proof`.
+- `examples/pi-todo-session.example.jsonl` — tiny synthetic Pi session fixture with an old and a latest `rpiv-todo-state` snapshot plus unrelated entries.
+- `examples/board.example.json` — synthetic canonical board used by `npm run example`.
+- Feature details live in `features/`: `extension-tool.md`, `extension-command.md`, `migration-cli.md`, `evidence-check.md`, with the map in `features/README.md`.
+
+## Does not cover
+
+- Real Pi `~/.pi` export/resume: the sandbox does not read Pi state, and Pi's own CLI touches `~/.pi` on startup. The restored JSONL shape is tested against the documented `rpiv-todo-state` entry contract; the actual Pi host resume is an owner-run host step (`docs/rollout.md`).
+- Real `rpiv-todo` extension behavior: the repo deliberately leaves Pi tooling untouched; the verification proves only that the restored entry carries the expected `customType`, `data.tasks`, and `data.nextId`.
+- Interactive TUI visual inspection: tool and command are driven headlessly (print mode and RPC notify); the rendered PNG is terminal proof from real output, not a screenshot of an interactive TUI window.
+- Package-manager installation (`omp` plugin install/link), real model providers, and network access.
+- Concurrent-writer locking: the store is atomic replace but single-writer/last-write-wins by design.

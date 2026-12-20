@@ -1,0 +1,9 @@
+Working...
+TOOL_RESULT:
+Project status board (1 row) - updated 2026-12-20T11:03:57.238Z
+Board: /tmp/verify-omp-project-status-20261220-omp-project-status-bootstrap/tool-state/board.json
+#1 [pending] verify-project: initial state
+    created by real omp extension tool call
+    Owner: owner-verify
+    Updated: 2026-12-20T11:03:57.238Z
+MOCK_DONE
