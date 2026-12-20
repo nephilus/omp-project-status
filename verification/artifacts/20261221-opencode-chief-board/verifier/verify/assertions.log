@@ -1,0 +1,142 @@
+PASS doctor.node Node >= 22 (v26.13.1)
+PASS doctor.omp omp runnable at /usr/local/bin/omp
+PASS doctor.capture-proof <owner-home>/.agents/pstack/enforce/capture-proof executable
+PASS doctor.file.package.json exists
+PASS doctor.file.src/board.js exists
+PASS doctor.file.src/board-actions.js exists
+PASS doctor.file.src/pi-todo.js exists
+PASS doctor.file.src/extension.js exists
+PASS doctor.file.opencode/plugin.js exists
+PASS doctor.file.opencode/install.mjs exists
+PASS doctor.file.bin/omp-project-status.mjs exists
+PASS doctor.file.examples/board.example.json exists
+PASS doctor.file.examples/pi-todo-session.example.jsonl exists
+PASS doctor.file.examples/pi-todo-session-deleted.example.jsonl exists
+PASS doctor.file.pilot/stage-chief-profile.mjs exists
+PASS doctor.file.pilot/omp-chief exists
+PASS doctor.file.pilot/AGENTS.omp-chief.overlay.md exists
+PASS doctor.file.README.md exists
+PASS doctor.file.docs/rollout.md exists
+PASS doctor.file.docs/chief-pilot.md exists
+PASS doctor.file..pstack/evidence.yml exists
+PASS doctor.file.enforce/evidence-check.mjs exists
+PASS doctor.file..github/workflows/evidence.yml exists
+PASS doctor.file..github/pull_request_template.md exists
+PASS doctor.file..agents/skills/verify-omp-project-status/SKILL.md exists
+PASS doctor.file..agents/skills/verify-omp-project-status/features/opencode-board.md exists
+PASS doctor.evidence-check.exec executable
+PASS doctor.evidence.strict evidence.yml strict true
+PASS doctor.workflow workflow runs evidence-check.mjs
+PASS doctor.no.personal-path src/, bin/, and opencode/ contain no /home/ path
+PASS doctor.scratch-outside scratch outside repo: /tmp/verify-omp-project-status-20261221-opencode-chief-board-verifier
+PASS step:unit-tests exit=0
+PASS tool.step.omp-upsert expected exit 0, got 0
+PASS tool.step.omp-list expected exit 0, got 0
+PASS tool.step.omp-update expected exit 0, got 0
+PASS tool.step.omp-delete expected exit 0, got 0
+PASS tool.upsert.output real omp print output contains extension tool result and mock completion
+PASS tool.list.output real omp list output shows the persisted row
+PASS tool.update.output real omp update output shows edited row
+PASS tool.delete.output real omp delete output shows removed row
+PASS tool.mock.provider.called mock provider received omp toolResult from real tool execution
+PASS tool.upsert.board board-after-upsert.json matches expected canonical row
+PASS tool.update.board board-after-update.json preserves owner and nextId while updating fields
+PASS tool.delete.board board-after-delete.json has no rows and keeps nextId
+PASS tool.file.mode.0600 board file mode 600
+PASS tool.parent.mode.0700 board dir mode 700
+PASS tool.isolated.profile isolated profile state at /tmp/verify-omp-project-status-20261221-opencode-chief-board-verifier/tool-home/.omp/profiles/omp-project-status-verify-tool
+PASS command.step expected rpc-drive exit 0, got 0
+PASS command.registered RPC output names project-status command
+PASS command.notify.output RPC notify event contains rendered board with both rows and board path
+PASS command.prompt.result RPC mode returned prompt_result
+PASS migration.step.migration-export expected exit 0, got 0
+PASS migration.step.migration-show expected exit 0, got 0
+PASS migration.step.migration-restore expected exit 0, got 0
+PASS migration.step.migration-reexport expected exit 0, got 0
+PASS migration.error.step expected exit 1 for empty Pi session, got 1
+PASS migration.export.output export-pi summary reports 2 rows and nextId=3
+PASS migration.show.output show prints both exported rows
+PASS migration.board exported board preserves tasks, metadata, and nextId from latest snapshot
+PASS migration.board.modes exported board file 0600 in new 0700 parent
+PASS migration.restore.output restore-pi summary reports 2 rows and nextId=3
+PASS migration.restore.session restored JSONL has Pi session header and rpiv-todo-state entry
+PASS migration.restore.mode restored session mode 600
+PASS migration.roundtrip.board re-exported board preserves rows and nextId through Pi snapshot round-trip
+PASS migration.error.message empty Pi session error is explicit
+PASS migration.deleted.step.migration-deleted-lossless expected exit 0, got 0
+PASS migration.deleted.step.migration-deleted-export expected exit 0, got 0
+PASS migration.deleted.step.migration-deleted-show expected exit 0, got 0
+PASS migration.deleted.step.migration-deleted-restore expected exit 0, got 0
+PASS migration.deleted.step.migration-deleted-reexport expected exit 0, got 0
+PASS migration.deleted.lossless default export keeps deleted tombstones (4 rows, nextId=18)
+PASS migration.deleted.filtered --exclude-deleted omits tombstones and preserves ids and nextId
+PASS migration.deleted.show show displays only the two live rows
+PASS migration.deleted.restore restore-pi emits only kept rows with nextId 18
+PASS migration.deleted.reexport deleted-filtered board round-trips through restore-pi and re-export
+PASS pilot.step.pilot-stage expected exit 0, got 0
+PASS pilot.step.pilot-stage-backup expected exit 0, got 0
+PASS pilot.step.pilot-stage-idempotent expected exit 0, got 0
+PASS pilot.step.pilot-launcher expected exit 0, got 0
+PASS pilot.step.pilot-omp-profile-tool expected exit 0, got 0
+PASS pilot.refuse.no-target staging without --target-home/--profile-dir must exit 2, got 2
+PASS pilot.refuse.no-target.message refusal names missing explicit target
+PASS pilot.refuse.untouched-home HOME passed to the script stays untouched
+PASS pilot.refuse.root staging --target-home / is refused
+PASS pilot.config.mode config mode 600, agent dir 700
+PASS pilot.config.content config has Chief model, compaction mapping, and memory off without omp reserveTokens trap
+PASS pilot.config.no-worker-extras staged agent dir entries: config.yml
+PASS pilot.backup.made backup file count 1; config restored to desired content
+PASS pilot.idempotent.unchanged second identical staging run reports unchanged
+PASS pilot.launcher.args launcher runs profile chief with NONO_NO_PROXY=1
+PASS pilot.launcher.default-binary launcher defaults to /usr/sbin/omp and passes --profile
+PASS pilot.profile-extension.tool real omp --profile chief discovered extensions/omp-project-status.js and ran project_status
+PASS opencode.step.opencode-install expected exit 0, got 0
+PASS opencode.step.opencode-install-idempotent expected exit 0, got 0
+PASS opencode.step.opencode-upsert expected exit 0, got 0
+PASS opencode.step.opencode-list expected exit 0, got 0
+PASS opencode.step.opencode-update expected exit 0, got 0
+PASS opencode.step.opencode-command-board-export expected exit 0, got 0
+PASS opencode.step.opencode-command-notify expected exit 0, got 0
+PASS opencode.step.opencode-command-fallback expected exit 0, got 0
+PASS opencode.step.opencode-delete expected exit 0, got 0
+PASS opencode.step.opencode-error-unknown expected exit 0, got 0
+PASS opencode.step.opencode-error-delete-missing expected exit 0, got 0
+PASS opencode.step.opencode-error-subject expected exit 0, got 0
+PASS opencode.step.opencode-error-invalid-json expected exit 0, got 0
+PASS opencode.step.opencode-error-invalid-row expected exit 0, got 0
+PASS opencode.step.opencode-gate-missing expected exit 0, got 0
+PASS opencode.step.opencode-gate-mismatch expected exit 0, got 0
+PASS opencode.step.opencode-gate-mismatch-command expected exit 0, got 0
+PASS opencode.step.opencode-uninstall expected exit 0, got 0
+PASS opencode.step.opencode-uninstall-idempotent expected exit 0, got 0
+PASS opencode.plugin.registration installed OpenCode plugin registered project_status tool and project-status command
+PASS opencode.install.layout install copied plugin and shared board helper into temp config dir
+PASS opencode.install.idempotent second install run reported unchanged files
+PASS opencode.upsert.output installed OpenCode plugin returned created row text and details
+PASS opencode.list.output installed OpenCode plugin list output shows the persisted row
+PASS opencode.update.output installed OpenCode plugin update output shows edited row with owner preserved
+PASS opencode.delete.output installed OpenCode plugin delete output shows removed row
+PASS opencode.upsert.board opencode-board-after-upsert.json matches expected canonical row
+PASS opencode.update.board opencode-board-after-update.json preserves owner and nextId while updating fields
+PASS opencode.delete.board opencode-board-after-delete.json has no rows and keeps nextId
+PASS opencode.file.mode.0600 board file mode 600
+PASS opencode.parent.mode.0700 board dir mode 700
+PASS opencode.board.atomic.clean board directory contains only board.json after atomic writes
+PASS opencode.command.notify command notified rendered board when ctx.ui.notify exists
+PASS opencode.command.fallback command printed rendered board when ctx.ui.notify is absent
+PASS opencode.error.unknown unknown action rejected with explicit error
+PASS opencode.error.delete-missing deleting a missing row rejected with explicit error
+PASS opencode.error.subject blank subject rejected with explicit error
+PASS opencode.error.invalid-json invalid board JSON rejected and file left unmutated
+PASS opencode.error.invalid-row invalid row rejected and file left unmutated
+PASS opencode.error.no-mutation validation errors left the main board unchanged
+PASS opencode.gating.missing missing chief.json silently no-ops and writes no board
+PASS opencode.gating.mismatch mismatched chief.json silently no-ops, writes no board, and stays read-only
+PASS opencode.gating.command mismatched chief.json command silently no-ops without notify
+PASS opencode.real-runtime.attempt real OpenCode isolated runtime attempted (exit 1); see opencode-real-runtime logs
+PASS opencode.uninstall.clean uninstall removed only installed plugin/helper and left unrelated, omp, and Pi files untouched
+PASS opencode.uninstall.idempotent second uninstall run reported absent files
+PASS visual.capture.step capture-proof exit 0
+PASS visual.summary summary size 27788
+PASS visual.png png size 1143027, magic 89504e470d0a1a0a
+PASS visual.index visual-proof/index.md documents capture
