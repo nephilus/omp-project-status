@@ -24,16 +24,17 @@ node bin/omp-project-status.mjs export-pi \
   --out <scratch>/state/command-board.json
 ```
 
-Then `scripts/rpc-drive.mjs` spawns:
+Then `scripts/rpc-drive.mjs` spawns (with staged extension/mock copies and
+`cwd=<scratch>/command-cwd`):
 
 ```sh
-omp --mode rpc --profile omp-project-status-verify-command --no-session \
-  -e src/extension.js \
-  -e .agents/skills/verify-omp-project-status/scripts/mock-model.mjs \
+"$OMP_BIN" --mode rpc --profile omp-project-status-verify-command --no-session \
+  -e <scratch>/staged/src/extension.js \
+  -e <scratch>/staged/mock-model.mjs \
   --model mock/mock-model
 ```
 
-with `HOME=<scratch>/command-home`, `OMP_PROJECT_STATUS_BOARD=<scratch>/state/command-board.json`, and after 250 ms writes `{"type":"prompt","message":"/project-status"}`. It records stdout lines to `verify/rpc-output.log`, stderr to `verify/rpc-stderr.log`, and stops after `prompt_result` (or 25 s timeout).
+with `HOME=<scratch>/command-home`, `OMP_PROJECT_STATUS_BOARD=<scratch>/command-state/command-board.json`, `OMP_BIN=<runnable omp>`, and after 250 ms writes `{"type":"prompt","message":"/project-status"}`. It records stdout lines to `verify/rpc-output.log`, stderr to `verify/rpc-stderr.log`, and stops after `prompt_result` (or 25 s timeout).
 
 `checks.mjs command` asserts `rpc-command` step exit 0, `project-status` appears in RPC output, notify text contains the rendered board and both rows, and `prompt_result` is present.
 
@@ -41,4 +42,5 @@ with `HOME=<scratch>/command-home`, `OMP_PROJECT_STATUS_BOARD=<scratch>/state/co
 
 - The mock model provider is loaded so the RPC process never needs a real provider key or network access; `/project-status` is handled locally by omp's command handler and does not call the model.
 - `rpc-drive.mjs` writes the prompt after a short startup delay; if omp changes RPC framing, inspect `verify/rpc-output.log` and `verify/rpc-stderr.log` first.
+- `rpc-drive.mjs` uses `OMP_BIN` when set (verify.sh passes a runnable omp binary) and `VERIFY_RPC_CWD` points at a scratch directory to avoid worktree scan hangs.
 - `ctx.ui.notify` is the observable surface in RPC mode (`notify` event). Interactive terminal rendering is not part of this headless drive; see the skill's "Does not cover".

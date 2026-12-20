@@ -29,12 +29,17 @@ MOCK_TOOL_NAME=project_status
 MOCK_TOOL_ARGS='{"action":"...", ...}'
 ```
 
-Each real omp process runs:
+The driver stages exact copies of `src/extension.js`, `src/board.js`,
+`src/board-actions.js`, and `scripts/mock-model.mjs` into
+`<scratch>/staged/` and runs omp with `--cwd <scratch>/tool-cwd` (a scratch
+directory), resolving a runnable omp binary via `OMP_BIN` detection rather than
+a broken first PATH entry or a worktree project scan hang. Each real omp
+process runs:
 
 ```sh
-omp --no-session --no-extensions \
-  -e src/extension.js \
-  -e .agents/skills/verify-omp-project-status/scripts/mock-model.mjs \
+"$OMP_BIN" --cwd <scratch>/tool-cwd --no-session --no-extensions \
+  -e <scratch>/staged/src/extension.js \
+  -e <scratch>/staged/mock-model.mjs \
   --model mock/mock-model \
   -p "exercise project_status"
 ```
@@ -56,3 +61,4 @@ The mock provider receives the user message, emits a `toolCall` with `MOCK_TOOL_
 - `--no-extensions` disables discovery but still keeps explicit `--extension` paths; isolated `HOME` + `OMP_PROFILE` keep all profile/session state inside scratch.
 - The extension resolves `OMP_PROJECT_STATUS_BOARD` per tool call; tests use explicit board paths, not the real user default path.
 - Do not run this against `~/.local/state/omp-project-status/board.json`; the driver always points at scratch.
+- In this worker environment the first `omp` on PATH can be a denied symlink and a worktree path/cwd can hang omp full startup; `OMP_BIN` detection picks a runnable binary (`/usr/local/bin/omp` or `/usr/sbin/omp`) and scratch staging keeps the drive isolated and portable.

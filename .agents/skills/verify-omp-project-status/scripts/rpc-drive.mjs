@@ -41,7 +41,7 @@ const ompArgs = [
   "mock/mock-model",
 ];
 
-const child = spawn("omp", ompArgs, {
+const child = spawn(process.env.OMP_BIN || "omp", ompArgs, {
   cwd: process.env.VERIFY_RPC_CWD || process.cwd(),
   env: process.env,
   stdio: ["pipe", "pipe", "pipe"],

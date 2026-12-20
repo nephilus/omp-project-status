@@ -1,10 +1,11 @@
 # omp-project-status
 
-A small omp extension plus migration CLI for a static, file-backed project status board.
+A small omp extension, OpenCode V2 board plugin, and migration CLI for a static, file-backed project status board.
 
 - No daemon, no server, no shared-state service: one readable JSON file on disk.
 - Agent tool `project_status` (`list`, `upsert`, `delete`) with readable row output.
 - TUI command `/project-status` for viewing the board.
+- OpenCode V2 plugin (`opencode/plugin.js`) for the same board file, with explicit install/uninstall (`opencode/install.mjs`).
 - Pi `rpiv-todo` migration helpers: export the latest snapshot from a Pi session JSONL to board JSON (lossless by default, or `--exclude-deleted` to drop tombstones), and restore board JSON back to a Pi-loadable session snapshot.
 - omp Chief pilot swap/rollback package (`pilot/` scripts and [docs/chief-pilot.md](docs/chief-pilot.md)).
 - MIT licensed, dependency-free Node.js (>= 22).
@@ -56,6 +57,86 @@ Tool `project_status`:
 Row fields: `id` (positive integer), `subject` (status line such as `project-name: concise current state`), `status`, `description` (current detail), `owner`, `metadata` (preserved from Pi migration), `updatedAt` (ISO timestamp).
 
 Command `/project-status` shows the same readable board text via `ctx.ui.notify(text, "info")`.
+
+## OpenCode adapter (V2 plugin)
+
+`opencode/plugin.js` is a zero-dependency OpenCode V2 plugin exporting
+`{ id: "omp-project-status", async setup(ctx) {} }`. It registers the same
+`project_status` tool (`list`, `upsert`, `delete` with the same input schema and
+text/details) and the `/project-status` command. Both the omp extension and the
+OpenCode adapter call the shared board action layer in `src/board-actions.js`,
+which calls the canonical `src/board.js` store: same path resolution, schema
+validation, row semantics, atomic `0600` writes in a `0700` new parent, and
+fail-closed validation errors.
+
+OpenCode tool results use the V2 shape `{ content: <text>, details: <details> }`,
+where `content` matches the omp tool text and `details` matches the omp details
+object. The command calls `ctx.ui.notify(text, "info")` when `ctx.ui.notify` is
+available (the server plugin context does not provide it by default), otherwise
+writes the formatted board to stdout; it also returns the text.
+
+### Chief-session gating
+
+Unlike the omp extension, which only loads in the Chief profile, an OpenCode
+plugin installed under the global config directory is loaded for every OpenCode
+session (including workers/subagents). The adapter therefore gates the tool and
+command to the current Chief session: it reads
+`$MOSHI_STATE_DIR/chief.json` or `~/.local/state/moshi/chief.json` read-only and
+compares the session id found in fields such as `sessionId`/`sessionID`/`session`
+(including nested session fields) against the OpenCode `context.sessionID` (or
+command invocation `sessionID`). Missing, malformed, or mismatched `chief.json`
+and a missing session id are a silent no-op: the tool returns `{ content: "" }`,
+the command returns `""` with no notify/stdout, nothing is written, and
+`chief.json` is never modified. Tests cover matching, missing, and mismatched
+`chief.json`.
+
+### Installation layout
+
+Install/uninstall only runs with an explicit target; no default host write:
+
+```sh
+node opencode/install.mjs install --target-home <dir>
+node opencode/install.mjs uninstall --target-home <dir>
+# or: node opencode/install.mjs install --config-dir <opencode-config-dir>
+```
+
+`--target-home <dir>` resolves the OpenCode config directory as
+`$XDG_CONFIG_HOME/opencode` when `XDG_CONFIG_HOME` is set, else
+`<dir>/.config/opencode`. The install layout is:
+
+- `<config>/plugins/omp-project-status.js` — plugin source; its import is
+  rewritten to the installed shared helper so it is portable and has no repo
+  path dependency.
+- `<config>/lib/omp-project-status/board-actions.js` — copy of
+  `src/board-actions.js`.
+- `<config>/lib/omp-project-status/board.js` — copy of canonical `src/board.js`.
+
+Install is idempotent (`created` then `unchanged`); an existing file with
+different content is refused instead of overwritten. Uninstall removes only
+files whose content matches the installed plugin/helper, removes empty helper
+directories it leaves behind, and leaves unrelated plugins/lib files and all
+omp/Pi files untouched. Run it with temp `HOME`/`XDG_*` for tests. Real OpenCode
+server loading of the installed plugin is an owner host step and is NOT
+VERIFIED in this repo's sandbox; the installed file is imported and exercised
+by an isolated fake OpenCode V2 host drive.
+
+### Board path and config sample
+
+The OpenCode adapter shares the board path resolution above
+(`boardPath` option, `OMP_PROJECT_STATUS_BOARD`, config `boardPath`, default),
+so omp and OpenCode read and update the same file. Example
+`$XDG_CONFIG_HOME/omp-project-status/config.json` (or
+`~/.config/omp-project-status/config.json`):
+
+```json
+{
+  "boardPath": "~/.local/state/omp-project-status/board.json"
+}
+```
+
+Omit the file or `boardPath` to use the default path; relative paths resolve
+from the config file's directory. Use `OMP_PROJECT_STATUS_BOARD` for an isolated
+board during tests.
 
 ## State format
 
@@ -129,7 +210,7 @@ npm test
 VERIFY_RUN_ID=<run-id> bash .agents/skills/verify-omp-project-status/scripts/verify.sh all
 ```
 
-The verification skill drives the real extension inside an isolated `HOME`/`OMP_PROFILE` omp process (offline mock model provider for a real `project_status` tool call, plus RPC mode for `/project-status`), runs the migration round-trip and `--exclude-deleted` on synthetic fixtures, stages the Chief profile/launcher in isolated temp HOME (including real omp profile extension discovery), and captures a rendered terminal proof under `verification/artifacts/<run-id>/`.
+The verification skill drives the real extension inside an isolated `HOME`/`OMP_PROFILE` omp process (offline mock model provider for a real `project_status` tool call, plus RPC mode for `/project-status`), runs the migration round-trip and `--exclude-deleted` on synthetic fixtures, stages the Chief profile/launcher in isolated temp HOME (including real omp profile extension discovery), installs the OpenCode adapter into temp `HOME`/`XDG_*` and drives the installed plugin through a fake OpenCode V2 host (`drive opencode`), and captures a rendered terminal proof under `verification/artifacts/<run-id>/`.
 
 ## License
 

@@ -110,6 +110,51 @@ ln -s "$PWD/src/extension.js" ~/.omp/profiles/chief/agent/extensions/omp-project
 # dual-harness chief-handoff adapter when available
 ```
 
+## OpenCode Chief board plugin (work unit 2)
+
+Work unit 2 adds an OpenCode V2 board plugin for the same file-backed standing
+board used by the omp `project_status` extension. This is board only; a
+task-store bridge is a separate later work unit. Nothing here switches Chief,
+installs into live `~/.config/opencode`, or touches live Moshi/Chief state.
+
+- Source: `opencode/plugin.js` exports the V2 plugin object
+  `{ id: "omp-project-status", async setup(ctx) {} }`, registering tool
+  `project_status` (`list`, `upsert`, `delete`) and command `/project-status`.
+- Shared implementation: `src/board.js` remains the canonical store and
+  `src/board-actions.js` is the shared tool action layer; both
+  `src/extension.js` and `opencode/plugin.js` call it.
+- Board path matching: same precedence as omp
+  (`boardPath` option, `OMP_PROJECT_STATUS_BOARD`, config `boardPath`, default),
+  so OpenCode Chief and omp Chief read/write the same JSON file. Sample
+  `~/.config/omp-project-status/config.json`: `{ "boardPath": "~/.local/state/omp-project-status/board.json" }`
+  (relative paths resolve from the config file's directory; omit for default).
+- Chief-session gating: because a global OpenCode plugin loads in every
+  session, the adapter reads `$MOSHI_STATE_DIR/chief.json` or
+  `~/.local/state/moshi/chief.json` read-only and requires the OpenCode session
+  id to match the Chief session id. Missing/mismatched `chief.json` is a silent
+  no-op and writes no board. `chief.json` is never written by this repo.
+- Install layout (`opencode/install.mjs`, explicit target only, no default host
+  write): `<config>/plugins/omp-project-status.js` plus
+  `<config>/lib/omp-project-status/{board-actions.js,board.js}` where `<config>`
+  is `$XDG_CONFIG_HOME/opencode` or `<target-home>/.config/opencode`. Install is
+  idempotent and refuses to overwrite differing files; uninstall removes only
+  matching files and leaves unrelated, omp, and Pi files untouched.
+
+Commands (stage into a temp HOME first; live host apply is owner-run):
+
+```sh
+node opencode/install.mjs install --target-home <temp-home>
+node opencode/install.mjs uninstall --target-home <temp-home>
+```
+
+Verified in isolated temp state: shared store behavior, same tool schema/text/
+details, command notify and stdout fallback, board path precedence, atomic
+files, gating matching/missing/mismatched `chief.json`, install/uninstall
+idempotence, and preservation of omp/Pi files, driven through an installed copy
+loaded by a fake OpenCode V2 host. NOT VERIFIED: real OpenCode server runtime
+loading and real host `~/.config/opencode` apply (sandbox/owner host step);
+task-store bridge is deferred to the next unit.
+
 ## Proposed AGENTS.md delta
 
 Do not edit live `~/.agents/AGENTS.md` from this repo. The exact overlay block
@@ -183,3 +228,7 @@ handoff.
   state, and real host board export from the live Pi session.
 - Dual-harness `chief-handoff` adapter installation/compaction in the profile
   (separate work unit).
+- Real OpenCode server runtime loading of the OpenCode board plugin and live
+  host apply into `~/.config/opencode` plus live Moshi `chief.json` gating
+  (work unit 2 verified the installed layout through a fake OpenCode V2 host
+  and unit tests only; no task-store bridge yet).
