@@ -17,12 +17,21 @@ A local commit on the new branch with complete evidence under `verification/arti
 - Scratch: `/var/tmp/verify-omp-project-status-20261220-omp-chief-pilot-prep` (removed after final run)
 - All omp/profile/home state used by verification is under the run scratch directory; no host Pi, omp, Moshi, or `~/.agents/AGENTS.md` state was modified. `~/.pi`, `~/.moshi`, and `~/.config/pi` were not inspected.
 
+## Verifier round 1 and follow-up fix
+
+- Fresh independent verifier r1 (`omp:01a293cc-e99b`) returned **FAIL**: checklist **12 PASS, 1 FAIL**; see `verifier-report.md` (preserved, committed in `8da55aa`).
+- Sole blocker: `pr-body.md` `## Verification` had two env-assignment-prefixed `command:` items; `enforce/evidence-check.mjs pr` resolves the first token, so `TMPDIR=/var/tmp npm test` failed as a missing path and `VERIFY_RUN_ID=...` failed as a command not on PATH. All implementation, docs, staging, tests, PNG, and other evidence passed independently.
+- Local follow-up fix: prefixed both commands with `env ` (`env TMPDIR=/var/tmp npm test`, `env VERIFY_RUN_ID=20261220-omp-chief-pilot-prep TMPDIR=/var/tmp bash .agents/skills/verify-omp-project-status/scripts/verify.sh all`). Simulated-filled-verdict copy of `pr-body.md` passes `node enforce/evidence-check.mjs pr --repo . --body <copy>` with `evidence OK`, exit 0.
+- Verifier r2 is pending; `pr-body.md` keeps the Independent verifier section pending and this report does not claim independent verification. No production code, tests, or docs changed beyond `pr-body.md`, this report, and `decisions.tsv`.
+
 ## Commands and results
 
 | Command | Result |
 | --- | --- |
-| `TMPDIR=/var/tmp npm test` | PASS — 20 tests, 20 passed, 0 failed |
-| `VERIFY_RUN_ID=20261220-omp-chief-pilot-prep TMPDIR=/var/tmp bash .agents/skills/verify-omp-project-status/scripts/verify.sh all` | PASS — 92 assertions passed, 0 failed (doctor 27, unit-tests step 1, tool 15, command 4, migration 24, pilot 17, visual 4); scratch cleaned |
+| `env TMPDIR=/var/tmp npm test` | PASS — 20 tests, 20 passed, 0 failed |
+| `env VERIFY_RUN_ID=20261220-omp-chief-pilot-prep TMPDIR=/var/tmp bash .agents/skills/verify-omp-project-status/scripts/verify.sh all` | PASS — 92 assertions passed, 0 failed (doctor 27, unit-tests step 1, tool 15, command 4, migration 24, pilot 17, visual 4); scratch cleaned |
+| `node enforce/evidence-check.mjs pr --repo . --body /var/tmp/pr-body-sim-r2.md` (copy of `pr-body.md` with simulated filled verifier verdict; not committed) | PASS — `evidence OK`, exit 0 |
+| `node enforce/evidence-check.mjs pr --repo . --body verification/artifacts/20261220-omp-chief-pilot-prep/pr-body.md` | Expected FAIL only on pending verifier section (not pass); command items now resolve |
 | `node enforce/evidence-check.mjs commits --repo . --range origin/main..HEAD --strict` | PASS after commit — checked against final `origin/main..HEAD` |
 | `git diff --check` | PASS — no whitespace errors |
 | `bash <owner-home>/.agents/skills/chief-dispatch/scripts/check-repo-ready.sh .` | See final gate note below |

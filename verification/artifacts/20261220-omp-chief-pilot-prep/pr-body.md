@@ -30,8 +30,8 @@ CLI filtering only affects `export-pi --exclude-deleted`; default export/restore
 - artifact: `verification/artifacts/20261220-omp-chief-pilot-prep/report.md` — builder report, portability matrix summary, commands, and NOT VERIFIED limits
 - artifact: `verification/artifacts/20261220-omp-chief-pilot-prep/verify/assertions.log` — 92 PASS, 0 FAIL assertions
 - artifact: `verification/artifacts/20261220-omp-chief-pilot-prep/decisions.tsv` — timestamped decisions with evidence
-- command: `TMPDIR=/var/tmp npm test` — 20 tests, 20 passed, 0 failed
-- command: `VERIFY_RUN_ID=20261220-omp-chief-pilot-prep TMPDIR=/var/tmp bash .agents/skills/verify-omp-project-status/scripts/verify.sh all` — 92 assertions passed, scratch cleaned
+- command: `env TMPDIR=/var/tmp npm test` — 20 tests, 20 passed, 0 failed
+- command: `env VERIFY_RUN_ID=20261220-omp-chief-pilot-prep TMPDIR=/var/tmp bash .agents/skills/verify-omp-project-status/scripts/verify.sh all` — 92 assertions passed, scratch cleaned
 - command: `node enforce/evidence-check.mjs commits --repo . --range origin/main..HEAD --strict` — PASS after local commit
 - command: `git diff --check` — PASS
 
