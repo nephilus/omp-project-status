@@ -110,12 +110,15 @@ export function boardFromPiSnapshot(snapshot, options = {}) {
   const requestedNextId =
     Number.isInteger(snapshot.data.nextId) && snapshot.data.nextId > 0 ? snapshot.data.nextId : 1;
   const nextId = Math.max(requestedNextId, maxId + 1);
+  const keptTasks = options.excludeDeleted
+    ? tasks.filter((task) => task.status !== "deleted")
+    : tasks;
 
   return {
     version: BOARD_VERSION,
     updatedAt: now,
     nextId,
-    rows: tasks.map((task) => ({
+    rows: keptTasks.map((task) => ({
       ...task,
       metadata: { ...task.metadata },
       updatedAt: rowTimestamp,

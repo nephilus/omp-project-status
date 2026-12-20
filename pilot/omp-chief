@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Chief-only omp launcher for the omp Chief pilot.
+# Runs the real omp binary unsandboxed under the isolated `chief` profile.
+# Never put this on the worker PATH: workers keep using /usr/local/bin/omp.
+set -euo pipefail
+
+profile="${OMP_CHIEF_PROFILE:-chief}"
+omp_bin="${OMP_CHIEF_OMP_BIN:-/usr/sbin/omp}"
+
+export NONO_NO_PROXY=1
+exec "$omp_bin" --profile "$profile" "$@"

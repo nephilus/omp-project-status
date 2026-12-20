@@ -5,7 +5,8 @@ A small omp extension plus migration CLI for a static, file-backed project statu
 - No daemon, no server, no shared-state service: one readable JSON file on disk.
 - Agent tool `project_status` (`list`, `upsert`, `delete`) with readable row output.
 - TUI command `/project-status` for viewing the board.
-- Pi `rpiv-todo` migration helpers: export the latest snapshot from a Pi session JSONL to board JSON, and restore board JSON back to a Pi-loadable session snapshot.
+- Pi `rpiv-todo` migration helpers: export the latest snapshot from a Pi session JSONL to board JSON (lossless by default, or `--exclude-deleted` to drop tombstones), and restore board JSON back to a Pi-loadable session snapshot.
+- omp Chief pilot swap/rollback package (`pilot/` scripts and [docs/chief-pilot.md](docs/chief-pilot.md)).
 - MIT licensed, dependency-free Node.js (>= 22).
 
 The native `todo` tool stays untouched: use `todo` for live session task tracking and `project_status` for standing project rows.
@@ -83,11 +84,11 @@ See `examples/board.example.json` and `examples/pi-todo-session.example.jsonl` f
 
 ```sh
 node bin/omp-project-status.mjs show [--board <board.json>] [--json]
-node bin/omp-project-status.mjs export-pi --session <pi-session.jsonl> [--out <board.json>]
+node bin/omp-project-status.mjs export-pi --session <pi-session.jsonl> [--out <board.json>] [--exclude-deleted]
 node bin/omp-project-status.mjs restore-pi [--board <board.json>] --out <pi-session.jsonl> [--cwd <dir>]
 ```
 
-- `export-pi` reads the Pi session JSONL (synthetic fixture: `examples/pi-todo-session.example.jsonl`), takes the **latest** entry with `type: "custom"`, `customType: "rpiv-todo-state"`, and writes canonical board JSON. Without `--out` it uses board path resolution above.
+- `export-pi` reads the Pi session JSONL (synthetic fixtures: `examples/pi-todo-session.example.jsonl` and `examples/pi-todo-session-deleted.example.jsonl`), takes the **latest** entry with `type: "custom"`, `customType: "rpiv-todo-state"`, and writes canonical board JSON. Without `--out` it uses board path resolution above. It is lossless by default; `--exclude-deleted` omits rows whose status is `deleted` while preserving remaining ids and `nextId`.
 - `restore-pi` writes a Pi session JSONL (0600) containing a session header and one `rpiv-todo-state` custom entry whose `data.tasks` and `data.nextId` match the board. Pi's own `rpiv-todo` extension is untouched.
 - `show` prints the board; `--json` prints canonical JSON.
 
@@ -95,20 +96,30 @@ Exit codes: `0` success, `1` runtime/data error, `2` usage error.
 
 ## Pi to omp rollout and rollback
 
-The full runbook, including exact commands, is in [docs/rollout.md](docs/rollout.md).
+The board migration runbook, including exact commands, is in [docs/rollout.md](docs/rollout.md). The omp Chief pilot swap/rollback package (portability matrix, Chief profile/launcher staging, host apply, AGENTS overlay) is in [docs/chief-pilot.md](docs/chief-pilot.md).
 
 Short version:
 
 ```sh
-# 1. Export current Pi standing board (outside this sandbox, on the host)
-node bin/omp-project-status.mjs export-pi --session <pi-session.jsonl> --out <board.json>
+# 1. Backup Pi session, export lossless copy and recommended Chief board (on the host)
+cp -p <pi-session.jsonl> <run-dir>/pi-session.raw-backup.jsonl
+node bin/omp-project-status.mjs export-pi --session <pi-session.jsonl> --out <run-dir>/board.lossless.json
+node bin/omp-project-status.mjs export-pi --session <pi-session.jsonl> --out <board.json> --exclude-deleted
 
 # 2. Inspect and load omp with the extension
 node bin/omp-project-status.mjs show --board <board.json>
 OMP_PROJECT_STATUS_BOARD=<board.json> omp -e ./src/extension.js
 
-# 3. Roll back: prepare a Pi-loadable session snapshot, then resume it in Pi
+# 3. Roll back: prepare a Pi-loadable session snapshot, then load it in Pi
 node bin/omp-project-status.mjs restore-pi --board <board.json> --out <pi-restore-session.jsonl>
+pi --session <pi-restore-session.jsonl>
+```
+
+Pilot staging scripts (never write to real HOME without an explicit target):
+
+```sh
+node pilot/stage-chief-profile.mjs --target-home <home-dir>
+pilot/omp-chief --version   # unsandboxed /usr/sbin/omp --profile chief wrapper
 ```
 
 ## Development and verification
@@ -118,7 +129,7 @@ npm test
 VERIFY_RUN_ID=<run-id> bash .agents/skills/verify-omp-project-status/scripts/verify.sh all
 ```
 
-The verification skill drives the real extension inside an isolated `HOME`/`OMP_PROFILE` omp process (offline mock model provider for a real `project_status` tool call, plus RPC mode for `/project-status`), runs the migration round-trip on the synthetic fixture, and captures a rendered terminal proof under `verification/artifacts/<run-id>/`.
+The verification skill drives the real extension inside an isolated `HOME`/`OMP_PROFILE` omp process (offline mock model provider for a real `project_status` tool call, plus RPC mode for `/project-status`), runs the migration round-trip and `--exclude-deleted` on synthetic fixtures, stages the Chief profile/launcher in isolated temp HOME (including real omp profile extension discovery), and captures a rendered terminal proof under `verification/artifacts/<run-id>/`.
 
 ## License
 

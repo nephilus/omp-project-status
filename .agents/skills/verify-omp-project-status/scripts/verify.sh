@@ -22,7 +22,7 @@ usage: verify.sh <command>
 
 commands:
   doctor                 read-only environment and repo readiness checks
-  drive [feature ...]    drive features: tool, command, migration, visual-proof (default: all)
+  drive [feature ...]    drive features: tool, command, migration, pilot, visual-proof (default: all)
   all                    doctor, unit tests, all features, visual proof, cleanup
   cleanup                remove scratch directory for this run id
 EOF
@@ -89,8 +89,13 @@ doctor_checks() {
     bin/omp-project-status.mjs \
     examples/board.example.json \
     examples/pi-todo-session.example.jsonl \
+    examples/pi-todo-session-deleted.example.jsonl \
+    pilot/stage-chief-profile.mjs \
+    pilot/omp-chief \
+    pilot/AGENTS.omp-chief.overlay.md \
     README.md \
     docs/rollout.md \
+    docs/chief-pilot.md \
     .pstack/evidence.yml \
     enforce/evidence-check.mjs \
     .github/workflows/evidence.yml \
@@ -259,8 +264,85 @@ drive_migration() {
     env HOME="$home" node "$ROOT/bin/omp-project-status.mjs" export-pi \
       --session "$mig/no-snapshot.jsonl" \
       --out "$mig/no-snapshot-board.json" || true
+  run_step "migration-deleted-lossless" "$LOG_DIR/migration-deleted-lossless.log" \
+    env HOME="$home" node "$ROOT/bin/omp-project-status.mjs" export-pi \
+      --session "$ROOT/examples/pi-todo-session-deleted.example.jsonl" \
+      --out "$mig/deleted-lossless/board.json" || true
+  run_step "migration-deleted-export" "$LOG_DIR/migration-deleted-export.log" \
+    env HOME="$home" node "$ROOT/bin/omp-project-status.mjs" export-pi \
+      --session "$ROOT/examples/pi-todo-session-deleted.example.jsonl" \
+      --out "$mig/deleted-filtered/board.json" \
+      --exclude-deleted || true
+  run_step "migration-deleted-show" "$LOG_DIR/migration-deleted-show.log" \
+    env HOME="$home" node "$ROOT/bin/omp-project-status.mjs" show \
+      --board "$mig/deleted-filtered/board.json" || true
+  run_step "migration-deleted-restore" "$LOG_DIR/migration-deleted-restore.log" \
+    env HOME="$home" node "$ROOT/bin/omp-project-status.mjs" restore-pi \
+      --board "$mig/deleted-filtered/board.json" \
+      --out "$mig/pi-restored-deleted.jsonl" \
+      --cwd "/tmp/verify-cwd" || true
+  run_step "migration-deleted-reexport" "$LOG_DIR/migration-deleted-reexport.log" \
+    env HOME="$home" node "$ROOT/bin/omp-project-status.mjs" export-pi \
+      --session "$mig/pi-restored-deleted.jsonl" \
+      --out "$mig/deleted-reexport/board.json" \
+      --exclude-deleted || true
 
   node "$SCRIPTS/checks.mjs" migration "$SCRATCH" "$LOG_DIR" "$ROOT"
+  redact_artifacts
+}
+
+drive_pilot() {
+  rm -rf "$SCRATCH/pilot"
+  local p="$SCRATCH/pilot"
+  local home="$p/home"
+  local agent="$home/.omp/profiles/chief/agent"
+  mkdir -p "$p/untouched-home"
+
+  run_step "pilot-refuse-no-target" "$LOG_DIR/pilot-refuse-no-target.log" \
+    env HOME="$p/untouched-home" node "$ROOT/pilot/stage-chief-profile.mjs" || true
+  run_step "pilot-refuse-root" "$LOG_DIR/pilot-refuse-root.log" \
+    env HOME="$p/untouched-home" node "$ROOT/pilot/stage-chief-profile.mjs" --target-home / || true
+  run_step "pilot-stage" "$LOG_DIR/pilot-stage.log" \
+    env HOME="$p/untouched-home" node "$ROOT/pilot/stage-chief-profile.mjs" --target-home "$home" || true
+  if [ -d "$agent" ]; then
+    (cd "$agent" && ls -A | sort) > "$p/agent-after-stage.txt"
+  fi
+  if [ -f "$agent/config.yml" ]; then
+    cp "$agent/config.yml" "$p/config-desired.yml"
+    printf '# local drift before restage\n' >> "$agent/config.yml"
+  fi
+  run_step "pilot-stage-backup" "$LOG_DIR/pilot-stage-backup.log" \
+    env HOME="$p/untouched-home" node "$ROOT/pilot/stage-chief-profile.mjs" --target-home "$home" || true
+  run_step "pilot-stage-idempotent" "$LOG_DIR/pilot-stage-idempotent.log" \
+    env HOME="$p/untouched-home" node "$ROOT/pilot/stage-chief-profile.mjs" --target-home "$home" || true
+
+  cat > "$p/fake-omp" <<'EOF'
+#!/usr/bin/env bash
+{
+  printf 'argv=%s\n' "$*"
+  printf 'NONO_NO_PROXY=%s\n' "${NONO_NO_PROXY:-}"
+} > "${FAKE_OMP_LOG:?}"
+EOF
+  chmod 0700 "$p/fake-omp"
+  run_step "pilot-launcher" "$LOG_DIR/pilot-launcher.log" \
+    env OMP_CHIEF_OMP_BIN="$p/fake-omp" FAKE_OMP_LOG="$p/launcher.log" \
+      "$ROOT/pilot/omp-chief" --version || true
+
+  mkdir -p "$agent/extensions"
+  ln -s "$ROOT/src/extension.js" "$agent/extensions/omp-project-status.js"
+  run_step "pilot-omp-profile-tool" "$LOG_DIR/pilot-omp-profile-tool.log" \
+    env -u OPENAI_API_KEY -u ANTHROPIC_API_KEY \
+      HOME="$home" \
+      OMP_PROJECT_STATUS_BOARD="$p/state/board.json" \
+      MOCK_LOG="$p/mock-provider.log" \
+      MOCK_TOOL_NAME="project_status" \
+      MOCK_TOOL_ARGS='{"action":"upsert","subject":"pilot-profile: ready","status":"pending","description":"auto-loaded from chief profile extensions"}' \
+      timeout 60 omp --profile chief --no-session \
+        -e "$SCRIPTS/mock-model.mjs" \
+        --model mock/mock-model \
+        -p "exercise chief profile extension" || true
+
+  node "$SCRIPTS/checks.mjs" pilot "$SCRATCH" "$LOG_DIR" "$ROOT"
   redact_artifacts
 }
 
@@ -291,7 +373,7 @@ write_summary() {
     tail -n 12 "$LOG_DIR/unit-tests.log" 2>/dev/null || true
     printf '\n== key assertions (%s passed, %s failed) ==\n' \
       "$(grep -c '^PASS ' "$ASSERT_LOG" || true)" "$(grep -c '^FAIL ' "$ASSERT_LOG" || true)"
-    grep -E '^(PASS|FAIL) (tool\.|command\.|migration\.|visual\.|step:unit-tests|doctor\.(node|omp|capture-proof|evidence\.strict|workflow|no\.personal-path|scratch-outside))' \
+    grep -E '^(PASS|FAIL) (tool\.|command\.|migration\.|pilot\.|visual\.|step:unit-tests|doctor\.(node|omp|capture-proof|evidence\.strict|workflow|no\.personal-path|scratch-outside))' \
       "$ASSERT_LOG" 2>/dev/null || true
     printf '\n== real omp extension tool call: upsert ==\n'
     cat "$LOG_DIR/omp-upsert.log" 2>/dev/null || true
@@ -322,10 +404,26 @@ write_summary() {
     cat "$LOG_DIR/migration-export.log" 2>/dev/null || true
     cat "$LOG_DIR/migration-show.log" 2>/dev/null || true
     cat "$LOG_DIR/migration-restore.log" 2>/dev/null || true
+    printf '\n== migration --exclude-deleted (tombstone drop, ids/nextId kept) ==\n'
+    cat "$LOG_DIR/migration-deleted-lossless.log" 2>/dev/null || true
+    cat "$LOG_DIR/migration-deleted-export.log" 2>/dev/null || true
+    cat "$LOG_DIR/migration-deleted-show.log" 2>/dev/null || true
     printf '\n== restored Pi session entry (truncated) ==\n'
     if [ -f "$mig/pi-restored.jsonl" ]; then
       sed -n '2p' "$mig/pi-restored.jsonl" | cut -c1-360
     fi
+    printf '\n== pilot staging (isolated temp HOME) ==\n'
+    cat "$LOG_DIR/pilot-refuse-no-target.log" 2>/dev/null | head -n 2 || true
+    cat "$LOG_DIR/pilot-refuse-root.log" 2>/dev/null || true
+    cat "$LOG_DIR/pilot-stage.log" 2>/dev/null || true
+    cat "$LOG_DIR/pilot-stage-backup.log" 2>/dev/null || true
+    cat "$LOG_DIR/pilot-stage-idempotent.log" 2>/dev/null || true
+    cat "$LOG_DIR/pilot-launcher.log" 2>/dev/null || true
+    cat "$SCRATCH/pilot/launcher.log" 2>/dev/null || true
+    printf '\n== staged chief profile config ==\n'
+    cat "$SCRATCH/pilot/home/.omp/profiles/chief/agent/config.yml" 2>/dev/null || true
+    printf '\n== real omp profile extension discovery ==\n'
+    cat "$LOG_DIR/pilot-omp-profile-tool.log" 2>/dev/null || true
   } | sed "s|${HOME}|<owner-home>|g" > "$summary"
 }
 
@@ -347,8 +445,8 @@ drive_visual() {
 
   - Capture command: \`$CAPTURE_PROOF terminal --input $LOG_DIR/summary.txt --out $VISUAL_DIR/verify-drive.png --title "omp-project-status verification ($VERIFY_RUN_ID)" --max-lines 320 --width 1180 --font-size 11\`
   - Captured at: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-  - Source text: \`verify/summary.txt\`, assembled from the actual logs in \`verify/\` (omp print-mode extension tool calls, canonical board JSON, RPC \`/project-status\` output, migration CLI output, isolated profile layout).
-  - Limits: headless print/RPC/CLI outputs rendered to a terminal-style PNG; not an interactive TUI screenshot. Host Pi resume against real \`~/.pi\` state was not run.
+  - Source text: \`verify/summary.txt\`, assembled from the actual logs in \`verify/\` (omp print-mode extension tool calls, canonical board JSON, RPC \`/project-status\` output, migration CLI output including \`--exclude-deleted\`, isolated Chief profile staging/launcher checks, and real omp profile extension discovery in temp HOME).
+  - Limits: headless print/RPC/CLI outputs rendered to a terminal-style PNG; not an interactive TUI screenshot. Host Pi resume, real HOME apply, and Moshi launch wiring were not run.
 EOF
   sed -i "s|${HOME}|<owner-home>|g" "$VISUAL_DIR/index.md"
 
@@ -377,7 +475,7 @@ case "$cmd" in
   drive)
     ensure_run
     features=("$@")
-    if [ "${#features[@]}" -eq 0 ]; then features=(tool command migration visual-proof); fi
+    if [ "${#features[@]}" -eq 0 ]; then features=(tool command migration pilot visual-proof); fi
     failed=0
     for feature in "${features[@]}"; do
       case "$feature" in
@@ -385,11 +483,13 @@ case "$cmd" in
           drive_tool || failed=1
           drive_command || failed=1
           drive_migration || failed=1
+          drive_pilot || failed=1
           drive_visual || failed=1
           ;;
         tool) drive_tool || failed=1 ;;
         command) drive_command || failed=1 ;;
         migration) drive_migration || failed=1 ;;
+        pilot) drive_pilot || failed=1 ;;
         visual-proof) drive_visual || failed=1 ;;
         *) printf 'unknown feature: %s\n' "$feature" >&2; usage; exit 2 ;;
       esac
@@ -406,6 +506,7 @@ case "$cmd" in
     drive_tool || failed=1
     drive_command || failed=1
     drive_migration || failed=1
+    drive_pilot || failed=1
     drive_visual || failed=1
     cleanup_run || failed=1
     counts || exit 1

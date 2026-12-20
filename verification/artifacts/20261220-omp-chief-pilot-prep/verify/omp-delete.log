@@ -1,0 +1,9 @@
+Working...
+TOOL_RESULT:
+Deleted row.
+#1 [blocked] verify-project: blocked state
+    updated by real omp extension tool call
+    Owner: owner-verify
+    Updated: 2026-12-20T14:10:38.199Z
+Board: /var/tmp/verify-omp-project-status-20261220-omp-chief-pilot-prep/tool-state/board.json (0 rows remaining)
+MOCK_DONE

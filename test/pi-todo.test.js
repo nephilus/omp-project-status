@@ -14,6 +14,7 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturePath = join(here, "..", "examples", "pi-todo-session.example.jsonl");
+const deletedFixturePath = join(here, "..", "examples", "pi-todo-session-deleted.example.jsonl");
 
 test("extractLatestRpivTodoSnapshot picks the newest rpiv-todo-state entry", () => {
   const text = readFileSync(fixturePath, "utf8");
@@ -109,6 +110,35 @@ test("Pi snapshot validation rejects malformed tasks", () => {
   assert.throws(() => boardFromPiSnapshot({ data: {} }), /data.tasks must be an array/);
 });
 
+test("excludeDeleted omits tombstones while preserving ids and nextId", () => {
+  const text = readFileSync(deletedFixturePath, "utf8");
+  const lossless = boardFromPiSessionText(text, { now: "2026-12-20T06:00:00.000Z" });
+  assert.deepEqual(lossless.rows.map((row) => row.id), [1, 2, 11, 12]);
+  assert.equal(lossless.rows[2].status, "deleted");
+  assert.equal(lossless.nextId, 18);
+
+  const filtered = boardFromPiSessionText(text, {
+    now: "2026-12-20T06:00:00.000Z",
+    excludeDeleted: true,
+  });
+  assert.deepEqual(filtered.rows.map((row) => row.id), [1, 2]);
+  assert.ok(filtered.rows.every((row) => row.status !== "deleted"));
+  assert.equal(filtered.nextId, 18);
+
+  const snapshotOnlyDeleted = boardFromPiSnapshot(
+    {
+      timestamp: "2026-12-20T00:02:00.000Z",
+      data: {
+        tasks: [{ id: 11, subject: "old: removed", status: "deleted" }],
+        nextId: 12,
+      },
+    },
+    { excludeDeleted: true },
+  );
+  assert.deepEqual(snapshotOnlyDeleted.rows, []);
+  assert.equal(snapshotOnlyDeleted.nextId, 12);
+});
+
 test("restorePiSessionJsonl round-trips board through a Pi-loadable snapshot", () => {
   const exampleText = readFileSync(fixturePath, "utf8");
   const board = boardFromPiSessionText(exampleText, { now: "2026-12-20T06:00:00.000Z" });
@@ -141,4 +171,22 @@ test("restorePiSessionJsonl round-trips board through a Pi-loadable snapshot", (
     restoredBoard.rows.map(({ updatedAt, ...row }) => row),
     board.rows.map(({ updatedAt, ...row }) => row),
   );
+});
+
+test("restorePiSessionJsonl round-trips a deleted-filtered board with nextId preserved", () => {
+  const filtered = boardFromPiSessionText(readFileSync(deletedFixturePath, "utf8"), {
+    now: "2026-12-20T06:00:00.000Z",
+    excludeDeleted: true,
+  });
+  const jsonl = restorePiSessionJsonl(filtered, {
+    now: "2026-12-20T07:00:00.000Z",
+    cwd: "/tmp/example-cwd",
+    sessionId: "00000000-0000-4000-8000-000000000002",
+  });
+  const entry = JSON.parse(jsonl.trimEnd().split("\n")[1]);
+  assert.deepEqual(entry.data.tasks.map((task) => task.id), [1, 2]);
+  assert.equal(entry.data.nextId, 18);
+  const reexported = boardFromPiSessionText(jsonl, { excludeDeleted: true });
+  assert.deepEqual(reexported.rows.map((row) => row.id), [1, 2]);
+  assert.equal(reexported.nextId, 18);
 });

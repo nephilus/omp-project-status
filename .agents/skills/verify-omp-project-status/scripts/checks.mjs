@@ -3,13 +3,14 @@ import {
   appendFileSync,
   existsSync,
   readFileSync,
+  readdirSync,
   statSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 const [mode, scratch, logDir, root] = process.argv.slice(2);
 if (!mode || !scratch || !logDir || !root) {
-  process.stderr.write("usage: checks.mjs <tool|command|migration|visual-proof> <scratch> <logDir> <root>\n");
+  process.stderr.write("usage: checks.mjs <tool|command|migration|pilot|visual-proof> <scratch> <logDir> <root>\n");
   process.exit(2);
 }
 
@@ -319,6 +320,186 @@ function checkMigration() {
     /No rpiv-todo-state snapshot found/.test(errorLog),
     "empty Pi session error is explicit",
   );
+
+  const deletedLosslessPath = join(scratch, "migration", "deleted-lossless", "board.json");
+  const deletedFilteredPath = join(scratch, "migration", "deleted-filtered", "board.json");
+  const deletedRestoredPath = join(scratch, "migration", "pi-restored-deleted.jsonl");
+  const deletedReexportPath = join(scratch, "migration", "deleted-reexport", "board.json");
+  const deletedLossless = readJson(deletedLosslessPath);
+  const deletedFiltered = readJson(deletedFilteredPath);
+  const deletedReexport = readJson(deletedReexportPath);
+  const deletedShowLog = readText(join(logDir, "migration-deleted-show.log"));
+  const deletedExportLog = readText(join(logDir, "migration-deleted-export.log"));
+  const deletedLosslessLog = readText(join(logDir, "migration-deleted-lossless.log"));
+  const deletedRestoreLog = readText(join(logDir, "migration-deleted-restore.log"));
+  for (const name of [
+    "migration-deleted-lossless",
+    "migration-deleted-export",
+    "migration-deleted-show",
+    "migration-deleted-restore",
+    "migration-deleted-reexport",
+  ]) {
+    check(`migration.deleted.step.${name}`, stepExit(name) === 0, `expected exit 0, got ${stepExit(name)}`);
+  }
+  check(
+    "migration.deleted.lossless",
+    /Exported 4 rows/.test(deletedLosslessLog) &&
+      deletedLossless &&
+      deletedLossless.nextId === 18 &&
+      JSON.stringify(deletedLossless.rows.map((row) => row.id)) === JSON.stringify([1, 2, 11, 12]) &&
+      deletedLossless.rows[2].status === "deleted",
+    "default export keeps deleted tombstones (4 rows, nextId=18)",
+  );
+  check(
+    "migration.deleted.filtered",
+    /Exported 2 rows/.test(deletedExportLog) &&
+      /nextId=18/.test(deletedExportLog) &&
+      deletedFiltered &&
+      deletedFiltered.nextId === 18 &&
+      JSON.stringify(deletedFiltered.rows.map((row) => row.id)) === JSON.stringify([1, 2]) &&
+      deletedFiltered.rows.every((row) => row.status !== "deleted"),
+    "--exclude-deleted omits tombstones and preserves ids and nextId",
+  );
+  check(
+    "migration.deleted.show",
+    /Project status board \(2 rows\)/.test(deletedShowLog) &&
+      /#1 \[pending\] example: current state/.test(deletedShowLog) &&
+      !/removed row/.test(deletedShowLog),
+    "show displays only the two live rows",
+  );
+  let deletedEntry = null;
+  if (existsSync(deletedRestoredPath)) {
+    try {
+      deletedEntry = JSON.parse(readFileSync(deletedRestoredPath, "utf8").trimEnd().split("\n")[1]);
+    } catch {}
+  }
+  check(
+    "migration.deleted.restore",
+    /Restored 2 rows/.test(deletedRestoreLog) &&
+      deletedEntry &&
+      deletedEntry.customType === "rpiv-todo-state" &&
+      JSON.stringify(deletedEntry.data.tasks.map((task) => task.id)) === JSON.stringify([1, 2]) &&
+      deletedEntry.data.nextId === 18,
+    "restore-pi emits only kept rows with nextId 18",
+  );
+  check(
+    "migration.deleted.reexport",
+    deletedReexport &&
+      deletedReexport.nextId === 18 &&
+      JSON.stringify(deletedReexport.rows.map((row) => row.id)) === JSON.stringify([1, 2]),
+    "deleted-filtered board round-trips through restore-pi and re-export",
+  );
+}
+
+function checkPilot() {
+  const p = join(scratch, "pilot");
+  const agentDir = join(p, "home", ".omp", "profiles", "chief", "agent");
+  const configPath = join(agentDir, "config.yml");
+  const configText = readText(configPath);
+  const desiredPath = join(p, "config-desired.yml");
+  const desiredText = readText(desiredPath);
+  for (const name of [
+    "pilot-stage",
+    "pilot-stage-backup",
+    "pilot-stage-idempotent",
+    "pilot-launcher",
+    "pilot-omp-profile-tool",
+  ]) {
+    check(`pilot.step.${name}`, stepExit(name) === 0, `expected exit 0, got ${stepExit(name)}`);
+  }
+  check(
+    "pilot.refuse.no-target",
+    stepExit("pilot-refuse-no-target") === 2,
+    `staging without --target-home/--profile-dir must exit 2, got ${stepExit("pilot-refuse-no-target")}`,
+  );
+  check(
+    "pilot.refuse.no-target.message",
+    /Refusing to write without --target-home or --profile-dir/.test(
+      readText(join(logDir, "pilot-refuse-no-target.log")),
+    ),
+    "refusal names missing explicit target",
+  );
+  check(
+    "pilot.refuse.untouched-home",
+    existsSync(join(p, "untouched-home")) &&
+      readdirSync(join(p, "untouched-home")).length === 0,
+    "HOME passed to the script stays untouched",
+  );
+  check(
+    "pilot.refuse.root",
+    stepExit("pilot-refuse-root") === 1 &&
+      /Refusing to stage a profile with --target-home \//.test(
+        readText(join(logDir, "pilot-refuse-root.log")),
+      ),
+    "staging --target-home / is refused",
+  );
+  check(
+    "pilot.config.mode",
+    existsSync(configPath) &&
+      modeOf(configPath) === 0o600 &&
+      modeOf(agentDir) === 0o700,
+    `config mode ${existsSync(configPath) ? modeOf(configPath).toString(8) : "missing"}, agent dir ${existsSync(agentDir) ? modeOf(agentDir).toString(8) : "missing"}`,
+  );
+  check(
+    "pilot.config.content",
+    /^modelRoles:\n  default: litellm\/deepseek-flash:high$/m.test(configText) &&
+      /^compaction:\n  enabled: true\n  thresholdTokens: 225000\n  keepRecentTokens: 20000\n  autoContinue: false\n  asyncEnabled: false\n  idleEnabled: false\n  midTurnEnabled: true$/m.test(configText) &&
+      /^memory:\n  backend: off$/m.test(configText) &&
+      !/reserveTokens:/.test(configText),
+    "config has Chief model, compaction mapping, and memory off without omp reserveTokens trap",
+  );
+  const stagedEntries = readText(join(p, "agent-after-stage.txt"))
+    .split("\n")
+    .filter(Boolean);
+  check(
+    "pilot.config.no-worker-extras",
+    JSON.stringify(stagedEntries) === JSON.stringify(["config.yml"]) &&
+      !existsSync(join(agentDir, "mcp.json")) &&
+      !existsSync(join(agentDir, "models.yml")),
+    `staged agent dir entries: ${stagedEntries.join(", ") || "missing"}`,
+  );
+  const backups = existsSync(agentDir)
+    ? readdirSync(agentDir).filter((name) => /^config\.yml\.bak-/.test(name))
+    : [];
+  check(
+    "pilot.backup.made",
+    backups.length === 1 &&
+      readFileSync(join(agentDir, backups[0]), "utf8").includes("# local drift before restage") &&
+      configText === desiredText,
+    `backup file count ${backups.length}; config restored to desired content`,
+  );
+  check(
+    "pilot.idempotent.unchanged",
+    /^unchanged /m.test(readText(join(logDir, "pilot-stage-idempotent.log"))),
+    "second identical staging run reports unchanged",
+  );
+  check(
+    "pilot.launcher.args",
+    /argv=--profile chief --version/.test(readText(join(p, "launcher.log"))) &&
+      /NONO_NO_PROXY=1/.test(readText(join(p, "launcher.log"))),
+    "launcher runs profile chief with NONO_NO_PROXY=1",
+  );
+  check(
+    "pilot.launcher.default-binary",
+    /\/usr\/sbin\/omp/.test(readText(join(root, "pilot", "omp-chief"))) &&
+      /--profile "\$profile"/.test(readText(join(root, "pilot", "omp-chief"))),
+    "launcher defaults to /usr/sbin/omp and passes --profile",
+  );
+  const board = readJson(join(p, "state", "board.json"));
+  const mockLog = readText(join(p, "mock-provider.log"));
+  check(
+    "pilot.profile-extension.tool",
+    board &&
+      board.version === 1 &&
+      board.nextId === 2 &&
+      board.rows.length === 1 &&
+      board.rows[0].id === 1 &&
+      board.rows[0].subject === "pilot-profile: ready" &&
+      board.rows[0].description === "auto-loaded from chief profile extensions" &&
+      /"toolResult"/.test(mockLog) &&
+      /Created row\./.test(mockLog),
+    "real omp --profile chief discovered extensions/omp-project-status.js and ran project_status",
+  );
 }
 
 function checkVisual() {
@@ -342,6 +523,7 @@ function checkVisual() {
 if (mode === "tool") checkTool();
 else if (mode === "command") checkCommand();
 else if (mode === "migration") checkMigration();
+else if (mode === "pilot") checkPilot();
 else if (mode === "visual-proof") checkVisual();
 else {
   process.stderr.write(`checks.mjs: unknown mode ${mode}\n`);

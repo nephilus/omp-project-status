@@ -5,9 +5,12 @@ import { atomicWriteFile, formatBoard, readBoard, resolveBoardPath, writeBoard }
 import { boardFromPiSessionText, restorePiSessionJsonl } from "../src/pi-todo.js";
 
 const USAGE = `usage:
-  omp-project-status export-pi --session <pi-session.jsonl> [--out <board.json>]
+  omp-project-status export-pi --session <pi-session.jsonl> [--out <board.json>] [--exclude-deleted]
   omp-project-status restore-pi [--board <board.json>] --out <pi-session.jsonl> [--cwd <dir>]
   omp-project-status show [--board <board.json>] [--json]
+
+export-pi is lossless by default. --exclude-deleted omits rows whose status is
+"deleted" (Pi tombstones) while preserving remaining ids and nextId.
 
 Board path resolution: --board, then OMP_PROJECT_STATUS_BOARD, then
 $XDG_CONFIG_HOME/omp-project-status/config.json (or ~/.config/...),
@@ -25,7 +28,7 @@ function parseArgs(argv) {
     throw new UsageError(`Unknown command: ${command}`);
   }
   const allowed = {
-    "export-pi": new Set(["session", "out"]),
+    "export-pi": new Set(["session", "out", "exclude-deleted"]),
     "restore-pi": new Set(["board", "out", "cwd"]),
     show: new Set(["board", "json"]),
   }[command];
@@ -37,9 +40,9 @@ function parseArgs(argv) {
     const eq = arg.indexOf("=");
     const name = eq >= 0 ? arg.slice(2, eq) : arg.slice(2);
     if (!allowed.has(name)) throw new UsageError(`Unknown option for ${command}: --${name}`);
-    if (name === "json") {
-      if (eq >= 0) throw new UsageError("--json does not take a value");
-      flags.json = true;
+    if (name === "json" || name === "exclude-deleted") {
+      if (eq >= 0) throw new UsageError(`--${name} does not take a value`);
+      flags[name] = true;
       continue;
     }
     let value;
@@ -82,7 +85,9 @@ function main(argv) {
       const sessionPath = resolve(flags.session);
       const outPath = flags.out ? resolve(flags.out) : resolveBoardPath();
       const text = readFileSync(sessionPath, "utf8");
-      const board = boardFromPiSessionText(text);
+      const board = boardFromPiSessionText(text, {
+        excludeDeleted: Boolean(flags["exclude-deleted"]),
+      });
       const written = writeBoard(outPath, board);
       process.stdout.write(
         `Exported ${written.rows.length} rows from ${sessionPath} to ${outPath} (nextId=${written.nextId})\n`,
