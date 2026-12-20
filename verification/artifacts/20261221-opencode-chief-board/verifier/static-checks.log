@@ -1,0 +1,22 @@
+verified_branch_head=8101f8f1d44ef750e4957c6e590442258a7e1eaf
+base_origin_main=bbe25fe94db5222193d46f0bfa3d478d8e50b3b9
+--- git diff --check origin/main...HEAD
+exit=0 (clean)
+--- strict evidence before verifier commit
+evidence OK
+exit=0 (evidence OK)
+--- counts verifier run
+assertions_pass=142
+assertions_fail=0
+opencode_pass=46
+steps=45
+unit_tests=30
+unit_tests_pass=30
+unit_tests_fail=0
+--- png
+builder 1142468 89504e470d0a1a0a 1216x9397 8 2
+verifier 1143027 89504e470d0a1a0a 1216x9418 8 2
+--- leftover processes
+none
+--- leftover scratch
+none
