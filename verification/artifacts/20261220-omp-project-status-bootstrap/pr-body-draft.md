@@ -40,8 +40,8 @@ New standalone repo; no existing runtime code or host files are modified. Effect
 
 ## Independent verifier
 
-- agent/session: pending — fresh independent verifier r2 that did not author this change (r1 verifier report is preserved untracked at `verification/artifacts/20261220-omp-project-status-bootstrap/verifier-report.md`; r1 failed only for the missing PR body draft)
-- verdict: pending — fresh verifier r2 must replace this line with pass or fail after re-verifying; do not treat this draft as verified until then
+- agent/session: fresh independent verifier r2, omp session `01a29358-a3b8-769c-a85f-04d69af6a8b9` that did not author this change (r1 verifier FAIL report preserved at `verification/artifacts/20261220-omp-project-status-bootstrap/verifier-report.md`; r1 failed only for the missing PR body draft)
+- verdict: pass — verification/artifacts/20261220-omp-project-status-bootstrap/verifier-report-r2.md
 
 ## Deferrals
 
