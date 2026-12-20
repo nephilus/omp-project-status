@@ -1,0 +1,4 @@
+PLUGIN_ID omp-project-status
+REGISTERED tool=project_status command=project-status
+COMMAND_RETURNED:
+
