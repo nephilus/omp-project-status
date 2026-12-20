@@ -41,8 +41,8 @@ CLI filtering only affects `export-pi --exclude-deleted`; default export/restore
 
 ## Independent verifier
 
-- agent/session: pending — fresh independent verifier to be assigned by Chief; builder cannot self-verify
-- verdict: pending — to be filled by fresh verifier after checking this branch
+- agent/session: fresh independent verifier r2 (`omp:01a293f0-cae2`, PI_SESSION_ID `01a293f0-cae2-70e8-9fae-def500356a93`; did not author `f136fb2`, `8da55aa`, or `8b1d094`) — see `verification/artifacts/20261220-omp-chief-pilot-prep/verifier-report-r2.md`
+- verdict: pass — 13 PASS, 0 FAIL independent r2 checklist; see `verification/artifacts/20261220-omp-chief-pilot-prep/verifier-report-r2.md`
 
 ## Deferrals
 
