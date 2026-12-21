@@ -131,8 +131,11 @@ installs into live `~/.config/opencode`, or touches live Moshi/Chief state.
 - Chief-session gating: because a global OpenCode plugin loads in every
   session, the adapter reads `$MOSHI_STATE_DIR/chief.json` or
   `~/.local/state/moshi/chief.json` read-only and requires the OpenCode session
-  id to match the Chief session id. Missing/mismatched `chief.json` is a silent
-  no-op and writes no board. `chief.json` is never written by this repo.
+  id to match an explicit live Chief session field (`chief.sessionId` and
+  supported aliases/top-level fallbacks). Session ids under `ended[]`,
+  `nextTask`, or task records do not authorize access. Missing/mismatched
+  `chief.json` is a silent no-op and writes no board. `chief.json` is never
+  written by this repo.
 - Install layout (`opencode/install.mjs`, explicit target only, no default host
   write): `<config>/plugins/omp-project-status.js` plus
   `<config>/lib/omp-project-status/{board-actions.js,board.js}` where `<config>`
@@ -149,7 +152,8 @@ node opencode/install.mjs uninstall --target-home <temp-home>
 
 Verified in isolated temp state: shared store behavior, same tool schema/text/
 details, command notify and stdout fallback, board path precedence, atomic
-files, gating matching/missing/mismatched `chief.json`, install/uninstall
+files, gating matching/missing/mismatched `chief.json` plus real-shaped
+`ended[]`/`nextTask` denial, install/uninstall
 idempotence, and preservation of omp/Pi files, driven through an installed copy
 loaded by a fake OpenCode V2 host. NOT VERIFIED: real OpenCode server runtime
 loading and real host `~/.config/opencode` apply (sandbox/owner host step);

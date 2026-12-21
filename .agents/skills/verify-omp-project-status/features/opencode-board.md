@@ -23,10 +23,13 @@ through a fake OpenCode V2 host in isolated temp HOME/XDG state.
 - `opencode.command.notify` / `fallback` — command calls `ctx.ui.notify(text,
   "info")` when `ctx.ui.notify` exists, otherwise writes the board to stdout;
   both return the formatted board text.
-- `opencode.gating` — matching Chief session id in `$MOSHI_STATE_DIR/chief.json`
-  allows tool/command; missing or mismatched `chief.json` is a silent no-op
-  (`{ content: "" }` / `""`, no notify, no board write) and `chief.json` stays
-  unchanged.
+- `opencode.gating` — matching live Chief session id in
+  `$MOSHI_STATE_DIR/chief.json` (`chief.sessionId` or supported explicit live
+  aliases/top-level fallbacks) allows tool/command; missing or mismatched
+  `chief.json` is a silent no-op (`{ content: "" }` / `""`, no notify, no board
+  write) and `chief.json` stays unchanged. Real-shaped `chief.json` session ids
+  under `ended[]`, `nextTask`, and task records are denied for list/upsert/
+  delete/command and leave the board and `chief.json` unchanged.
 - `opencode.install` / `uninstall` — idempotent install into
   `<config>/plugins/omp-project-status.js` plus
   `<config>/lib/omp-project-status/{board-actions.js,board.js}`; second run
@@ -61,11 +64,14 @@ The driver uses `<scratch>/opencode/{home,config,state}` with temp `HOME`,
 1. `install --target-home <temp-home>` twice (created then unchanged), saving the
    installed file list in `verify/opencode-installed-files.txt`.
 2. `scripts/opencode-drive.mjs tool '<json>'` for upsert, list, update, delete,
-   validation errors, and gating missing/mismatched. The driver imports the
-   installed plugin file, builds a fake V2 `ctx` with `tool.transform` and
-   `command.transform`, calls `plugin.setup(ctx)`, and invokes the registered
-   tool with `{ sessionID }`. Board snapshots are copied to
-   `verify/opencode-board-after-{upsert,update,delete}.json`.
+   validation errors, and gating missing/mismatched plus a real-shaped
+   `examples/chief-state-regression.example.json` fixture where only
+   `chief.sessionId` is live and `ended[]`/`nextTask` session ids (including the
+   shadow session `ses_d694fc52cffesvImA5F7sV5KnX`) must be denied. The driver
+   imports the installed plugin file, builds a fake V2 `ctx` with
+   `tool.transform` and `command.transform`, calls `plugin.setup(ctx)`, and
+   invokes the registered tool with `{ sessionID }`. Board snapshots are copied
+   to `verify/opencode-board-after-{upsert,update,delete}.json`.
 3. `scripts/opencode-drive.mjs command [--ui-notify]` against a board exported
    from the synthetic Pi fixture for notify and stdout-fallback output.
 4. If `opencode` is on PATH, runs an isolated `opencode run "reply with ok"`
@@ -81,9 +87,10 @@ The driver uses `<scratch>/opencode/{home,config,state}` with temp `HOME`,
 `checks.mjs opencode` asserts step exits, registration, installed layout,
 idempotence, tool output text/details, canonical board snapshots, file/parent
 modes, clean board directory (no temp files), command notify/fallback, all
-validation errors with unmutated invalid files, gating no-ops, read-only
-`chief.json`, the real-runtime attempt log, and uninstall cleanup/idempotence
-with omp/Pi sentinels intact.
+validation errors with unmutated invalid files, gating no-ops including
+real-shaped `ended[]`/`nextTask` denial, read-only `chief.json`, the
+real-runtime attempt log, and uninstall cleanup/idempotence with omp/Pi
+sentinels intact.
 
 ## Gotchas
 
@@ -99,5 +106,8 @@ with omp/Pi sentinels intact.
   `{ content, details }`). The isolated real OpenCode server attempt is logged
   with its sandbox localhost bind denial; real OpenCode server runtime plugin
   loading and live host apply remain owner host steps, NOT VERIFIED here.
-- `chief.json` is read-only from this repo; gating accepts session id keys such
-  as `sessionId`/`sessionID`/`session` at top level or nested Session fields.
+- `chief.json` is read-only from this repo; gating reads only explicit live
+  Chief fields: top-level `chiefSessionId`/`chiefSessionID`/`sessionId`/
+  `sessionID`/`session_id`/`session` and nested
+  `chief.{sessionId,sessionID,session_id,session}`. It never scans `ended[]`,
+  `nextTask`, or arbitrary nested task records for session ids.

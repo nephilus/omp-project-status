@@ -451,6 +451,76 @@ test("opencode command shows board via ctx.ui.notify when present and stdout fal
   }
 });
 
+test("opencode Chief-session gating trusts only explicit live Chief fields, not ended/nextTask/task session ids", async () => {
+  const { tmp, env } = tempEnv();
+  try {
+    const fixturePath = join(root, "examples", "chief-state-regression.example.json");
+    const fixtureText = readFileSync(fixturePath, "utf8");
+    const fixture = JSON.parse(fixtureText);
+    const chiefId = fixture.chief.sessionId;
+    const shadowId = "ses_d694fc52cffesvImA5F7sV5KnX";
+    assert.equal(chiefId, "01a29492-e8f0-71d3-b2b8-af8125800b26");
+    assert.ok(fixture.ended.some((entry) => entry.sessionId === shadowId));
+    assert.ok(fixture.nextTask.session.sessionId);
+
+    const chiefPath = writeChief(env, fixtureText);
+    assert.deepEqual(readChiefSessionIds(env), [chiefId]);
+
+    const boardPath = env.OMP_PROJECT_STATUS_BOARD;
+    seedBoard(boardPath, [
+      {
+        id: 1,
+        subject: "regression: seeded",
+        status: "pending",
+        description: "existing row",
+        owner: "team",
+        metadata: {},
+        updatedAt: "2026-12-21T00:00:00.000Z",
+      },
+    ]);
+    const boardBefore = readFileSync(boardPath, "utf8");
+
+    const plugin = createBoardPlugin({ env });
+    const notified = [];
+    const host = fakeHost({
+      ui: { notify: (...args) => notified.push(args) },
+    });
+    await plugin.setup(host.ctx);
+    const tool = host.tools.get("project_status");
+    const command = host.commands.get("project-status");
+
+    const nonChiefSessionIds = [
+      shadowId,
+      fixture.nextTask.session.sessionId,
+      fixture.taskRecords[0].session_id,
+    ];
+    for (const sessionId of nonChiefSessionIds) {
+      assert.deepEqual(
+        await tool.execute({ action: "list" }, { sessionID: sessionId }),
+        { content: "" },
+      );
+      assert.deepEqual(
+        await tool.execute({ action: "upsert", subject: "shadow: denied" }, { sessionID: sessionId }),
+        { content: "" },
+      );
+      assert.deepEqual(
+        await tool.execute({ action: "delete", id: 1 }, { sessionID: sessionId }),
+        { content: "" },
+      );
+      assert.equal(await command.execute({ sessionID: sessionId }), "");
+    }
+    assert.equal(notified.length, 0);
+    assert.equal(readFileSync(boardPath, "utf8"), boardBefore);
+    assert.equal(readFileSync(chiefPath, "utf8"), fixtureText);
+
+    const listed = await tool.execute({ action: "list" }, { sessionID: chiefId });
+    assert.match(listed.content, /Project status board \(1 row\)/);
+    assert.match(listed.content, /#1 \[pending\] regression: seeded/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("opencode Chief-session gating allows matching chief.json and silently no-ops on missing or mismatched chief.json", async () => {
   const { tmp, env } = tempEnv();
   try {

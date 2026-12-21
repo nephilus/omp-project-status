@@ -17,7 +17,7 @@ From the repository root, run doctor, unit tests, every feature, visual proof ca
 VERIFY_RUN_ID=<run-id> bash .agents/skills/verify-omp-project-status/scripts/verify.sh all
 ```
 
-`<run-id>` names `verification/artifacts/<run-id>/`; for the OpenCode board work unit use `20261221-opencode-chief-board`. Scratch lives at `${TMPDIR:-/tmp}/verify-omp-project-status-<run-id>` and is removed by `cleanup`. Evidence stays under `verification/artifacts/<run-id>/verify/` and `verification/artifacts/<run-id>/visual-proof/`.
+`<run-id>` names `verification/artifacts/<run-id>/`; for the OpenCode board work unit use `20261221-opencode-board-chief-gating`. Scratch lives at `${TMPDIR:-/tmp}/verify-omp-project-status-<run-id>` and is removed by `cleanup`. Evidence stays under `verification/artifacts/<run-id>/verify/` and `verification/artifacts/<run-id>/visual-proof/`.
 
 Step-by-step:
 
@@ -52,7 +52,7 @@ With no names, runs `tool`, `command`, `migration`, `pilot`, `opencode`, `visual
 - `command`: exports the synthetic Pi fixture to `<scratch>/state/command-board.json`, then `scripts/rpc-drive.mjs` starts `omp --mode rpc` with the extension and sends a `/project-status` prompt, capturing RPC events until `prompt_result`. Checks the notify payload contains the rendered board and both rows. Details in `features/extension-command.md`.
 - `migration`: runs `bin/omp-project-status.mjs` export-pi (lossless and `--exclude-deleted`), show, restore-pi, re-export, plus the empty-session failure case; checks board JSON, Pi session JSONL shape, file modes, and round-trip equality. Details in `features/migration-cli.md`.
 - `pilot`: invokes `pilot/stage-chief-profile.mjs` with no target and `/` (both must refuse without writing), stages into a temp HOME, injects drift to prove backup + restore, re-runs to prove idempotence, checks launcher argv/env with a fake omp binary, symlinks the staged extension copy into `<profile>/agent/extensions/`, and runs real `omp --profile chief --cwd <scratch>/pilot/cwd` with the mock provider to prove profile extension auto-discovery and a real `project_status` tool call. Details in `features/chief-pilot.md`.
-- `opencode`: installs the OpenCode V2 board plugin into temp `HOME`/`XDG_CONFIG_HOME` (`<config>/plugins/omp-project-status.js` plus `<config>/lib/omp-project-status/{board.js,board-actions.js}`), re-runs install for idempotence, then `scripts/opencode-drive.mjs` loads the installed plugin with a fake V2 host (`ctx.tool.transform`/`ctx.command.transform`) and drives `project_status` upsert/list/update/delete, validation errors, command notify/stdout fallback, and missing/mismatched/matching `chief.json` gating against real board files. Uninstall runs twice with unrelated OpenCode plus omp/Pi sentinel files present. Details in `features/opencode-board.md`.
+- `opencode`: installs the OpenCode V2 board plugin into temp `HOME`/`XDG_CONFIG_HOME` (`<config>/plugins/omp-project-status.js` plus `<config>/lib/omp-project-status/{board.js,board-actions.js}`), re-runs install for idempotence, then `scripts/opencode-drive.mjs` loads the installed plugin with a fake V2 host (`ctx.tool.transform`/`ctx.command.transform`) and drives `project_status` upsert/list/update/delete, validation errors, command notify/stdout fallback, and missing/mismatched/matching `chief.json` gating against real board files plus a real-shaped `examples/chief-state-regression.example.json` fixture where `ended[]`/`nextTask` session ids must be denied. Uninstall runs twice with unrelated OpenCode plus omp/Pi sentinel files present. Details in `features/opencode-board.md`.
 - `visual-proof`: assembles `verify/summary.txt` from the real logs and renders `visual-proof/verify-drive.png` with `capture-proof terminal`; writes `visual-proof/index.md`; checks PNG magic/size and index.
 
 ## Evidence
@@ -67,7 +67,7 @@ Under `verification/artifacts/<run-id>/`:
 - `verify/board-after-upsert.json`, `board-after-update.json`, `board-after-delete.json` — actual store snapshots.
 - `verify/rpc-output.log`, `rpc-stderr.log` — raw RPC events for `/project-status`.
 - `verify/migration-*.log` — CLI outputs and error case.
-- `verify/opencode-*.log`, `verify/opencode-installed-files.txt`, `verify/opencode-board-after-*.json` — installed OpenCode plugin fake-host runs, gating, command output, uninstall, and board snapshots; `opencode-real-runtime.log` plus `opencode-real-runtime-server.log` record the isolated real OpenCode runtime attempt (sandbox localhost bind denial in this environment).
+- `verify/opencode-*.log`, `verify/opencode-installed-files.txt`, `verify/opencode-board-after-*.json` — installed OpenCode plugin fake-host runs, gating (including real-shaped `chief.json` ended/nextTask denial), command output, uninstall, and board snapshots; `opencode-real-runtime.log` plus `opencode-real-runtime-server.log` record the isolated real OpenCode runtime attempt (sandbox localhost bind denial in this environment).
 - `verify/summary.txt` — rendered source text assembled from the logs.
 - `visual-proof/verify-drive.png` — rendered terminal proof of real output.
 - `visual-proof/index.md` — file description, capture command, timestamp, limits.

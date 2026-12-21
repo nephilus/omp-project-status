@@ -1,0 +1,76 @@
+npm notice run omp-project-status@0.1.0 test
+npm notice run node --test test/*.test.js
+✔ resolveBoardPath precedence: explicit, env, config, default (3.160557ms)
+✔ readBoard missing file returns empty board; malformed boards are rejected (4.982215ms)
+✔ upsertRow creates, updates, preserves metadata, and deleteRow removes (2.264213ms)
+✔ writeBoard writes readable JSON atomically with 0600 file and 0700 new parent (3.990506ms)
+✔ atomicWriteFile replaces existing file and leaves no temp files (1.96914ms)
+✔ formatBoard and formatRow render readable status lines (0.440885ms)
+✔ CLI export, show, and restore round-trip on the synthetic fixture (338.089798ms)
+✔ CLI export-pi keeps deleted rows by default and --exclude-deleted drops tombstones (293.409821ms)
+✔ CLI uses OMP_PROJECT_STATUS_BOARD when --out is omitted (69.145811ms)
+✔ CLI reports usage and runtime errors with distinct exit codes (241.737473ms)
+✔ extension registers project_status tool and project-status command without shadowing todo (4.325382ms)
+✔ project_status tool upserts, lists, updates, deletes, and persists JSON (10.489508ms)
+✔ extension resolves the default board path from HOME when no boardPath option is given (4.489584ms)
+✔ installer copies plugin and shared helper into temp HOME, is idempotent, and installed plugin runs (171.47574ms)
+✔ uninstall removes only installed plugin/helper files and leaves omp, Pi, and unrelated files untouched (193.280952ms)
+✔ installer refuses without explicit target, refuses unsafe targets, and refuses to overwrite or remove foreign files (481.641456ms)
+✔ installer falls back to <target-home>/.config when XDG_CONFIG_HOME is unset (127.042797ms)
+✔ opencode plugin registers project_status tool and project-status command with matching schema (7.732079ms)
+✔ opencode tool lists missing board, upserts, updates while preserving owner/metadata/nextId, and deletes (12.797551ms)
+✔ opencode tool fails closed on invalid JSON, invalid rows, unknown actions, and leaves board unmutated (9.549219ms)
+✔ opencode plugin board path precedence: explicit option, env, config, then default (3.762726ms)
+✔ opencode command shows board via ctx.ui.notify when present and stdout fallback when absent (70.102442ms)
+✖ opencode Chief-session gating trusts only explicit live Chief fields, not ended/nextTask/task session ids (4.328272ms)
+✔ opencode Chief-session gating allows matching chief.json and silently no-ops on missing or mismatched chief.json (4.390258ms)
+✔ extractLatestRpivTodoSnapshot picks the newest rpiv-todo-state entry (2.492186ms)
+✔ parsePiSessionJsonl reports malformed lines; extract reports missing snapshot (0.940077ms)
+✔ boardFromPiSnapshot preserves tasks, metadata, and nextId (2.542938ms)
+✔ Pi snapshot validation rejects malformed tasks (0.653508ms)
+✔ excludeDeleted omits tombstones while preserving ids and nextId (0.998537ms)
+✔ restorePiSessionJsonl round-trips board through a Pi-loadable snapshot (2.655028ms)
+✔ restorePiSessionJsonl round-trips a deleted-filtered board with nextId preserved (1.061675ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 30
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1157.190811
+
+✖ failing tests:
+
+test at test/opencode-plugin.test.js:454:1
+✖ opencode Chief-session gating trusts only explicit live Chief fields, not ended/nextTask/task session ids (4.328272ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+      '01a29492-e8f0-71d3-b2b8-af8125800b26',
+  +   'ses_d694fc52cffesvImA5F7sV5KnX',
+  +   'builder-session-0000000000000000001',
+  +   'verifier-session-000000000000000002',
+  +   'ses_nexttask_0000000000000000001',
+  +   'ses_nexttask_alias_0000000000000002',
+  +   'ses_nexttask_top_0000000000000000003',
+  +   'ses_task_record_000000000000000004',
+  +   'ses_task_record_agent_0000000000005',
+  +   'ses_task_record_nested_000000000006'
+    ]
+  
+      at TestContext.<anonymous> (file://<owner-home>/.herdr/worktrees/omp-project-status/fix-opencode-board-chief-gating/test/opencode-plugin.test.js:467:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ '01a29492-e8f0-71d3-b2b8-af8125800b26', 'ses_d694fc52cffesvImA5F7sV5KnX', 'builder-session-0000000000000000001', 'verifier-session-000000000000000002', 'ses_nexttask_0000000000000000001', 'ses_nexttask_alias_0000000000000002', 'ses_nexttask_top_0000000000000000003', 'ses_task_record_000000000000000004', 'ses_task_record_agent_0000000000005', 'ses_task_record_nested_000000000006' ],
+    expected: [ '01a29492-e8f0-71d3-b2b8-af8125800b26' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

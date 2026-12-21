@@ -1,0 +1,41 @@
+npm notice run omp-project-status@0.1.0 test
+npm notice run node --test test/*.test.js
+✔ resolveBoardPath precedence: explicit, env, config, default (4.581938ms)
+✔ readBoard missing file returns empty board; malformed boards are rejected (5.43494ms)
+✔ upsertRow creates, updates, preserves metadata, and deleteRow removes (2.652562ms)
+✔ writeBoard writes readable JSON atomically with 0600 file and 0700 new parent (4.425812ms)
+✔ atomicWriteFile replaces existing file and leaves no temp files (2.43834ms)
+✔ formatBoard and formatRow render readable status lines (0.573334ms)
+✔ CLI export, show, and restore round-trip on the synthetic fixture (341.031629ms)
+✔ CLI export-pi keeps deleted rows by default and --exclude-deleted drops tombstones (294.07107ms)
+✔ CLI uses OMP_PROJECT_STATUS_BOARD when --out is omitted (58.06169ms)
+✔ CLI reports usage and runtime errors with distinct exit codes (225.546805ms)
+✔ extension registers project_status tool and project-status command without shadowing todo (3.146367ms)
+✔ project_status tool upserts, lists, updates, deletes, and persists JSON (11.602047ms)
+✔ extension resolves the default board path from HOME when no boardPath option is given (3.730483ms)
+✔ installer copies plugin and shared helper into temp HOME, is idempotent, and installed plugin runs (163.406417ms)
+✔ uninstall removes only installed plugin/helper files and leaves omp, Pi, and unrelated files untouched (184.839203ms)
+✔ installer refuses without explicit target, refuses unsafe targets, and refuses to overwrite or remove foreign files (447.654078ms)
+✔ installer falls back to <target-home>/.config when XDG_CONFIG_HOME is unset (122.815102ms)
+✔ opencode plugin registers project_status tool and project-status command with matching schema (6.273164ms)
+✔ opencode tool lists missing board, upserts, updates while preserving owner/metadata/nextId, and deletes (15.512238ms)
+✔ opencode tool fails closed on invalid JSON, invalid rows, unknown actions, and leaves board unmutated (9.919039ms)
+✔ opencode plugin board path precedence: explicit option, env, config, then default (5.57957ms)
+✔ opencode command shows board via ctx.ui.notify when present and stdout fallback when absent (78.848132ms)
+✔ opencode Chief-session gating trusts only explicit live Chief fields, not ended/nextTask/task session ids (4.741576ms)
+✔ opencode Chief-session gating allows matching chief.json and silently no-ops on missing or mismatched chief.json (4.546826ms)
+✔ extractLatestRpivTodoSnapshot picks the newest rpiv-todo-state entry (2.428153ms)
+✔ parsePiSessionJsonl reports malformed lines; extract reports missing snapshot (0.951659ms)
+✔ boardFromPiSnapshot preserves tasks, metadata, and nextId (2.41721ms)
+✔ Pi snapshot validation rejects malformed tasks (0.697296ms)
+✔ excludeDeleted omits tombstones while preserving ids and nextId (1.717268ms)
+✔ restorePiSessionJsonl round-trips board through a Pi-loadable snapshot (2.810072ms)
+✔ restorePiSessionJsonl round-trips a deleted-filtered board with nextId preserved (1.174728ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1094.253679
