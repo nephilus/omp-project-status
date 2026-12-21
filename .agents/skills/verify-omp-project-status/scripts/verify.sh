@@ -61,6 +61,7 @@ stage_sources() {
   cp "$ROOT/src/extension.js" "$stage/src/extension.js"
   cp "$ROOT/src/board.js" "$stage/src/board.js"
   cp "$ROOT/src/board-actions.js" "$stage/src/board-actions.js"
+  cp "$ROOT/src/board-history.js" "$stage/src/board-history.js"
   cp "$SCRIPTS/mock-model.mjs" "$stage/mock-model.mjs"
 }
 
@@ -108,6 +109,7 @@ doctor_checks() {
     package.json \
     src/board.js \
     src/board-actions.js \
+    src/board-history.js \
     src/pi-todo.js \
     src/extension.js \
     bin/omp-project-status.mjs \
@@ -126,6 +128,7 @@ doctor_checks() {
     .github/workflows/evidence.yml \
     .github/pull_request_template.md \
     .agents/skills/verify-omp-project-status/SKILL.md \
+    .agents/skills/verify-omp-project-status/features/board-history.md \
     .agents/skills/verify-omp-project-status/scripts/rpc-drive.mjs; do
     if [ -e "$ROOT/$rel" ]; then
       ok "doctor.file.$rel" "exists"
@@ -219,7 +222,7 @@ run_omp_tool() {
 }
 
 drive_tool() {
-  rm -rf "$SCRATCH/tool-home" "$SCRATCH/tool-state" "$SCRATCH/mock-provider.log" "$SCRATCH/tool-cwd"
+  rm -rf "$SCRATCH/tool-home" "$SCRATCH/tool-state" "$SCRATCH/history-prune" "$SCRATCH/mock-provider.log" "$SCRATCH/tool-cwd"
   mkdir -p "$SCRATCH/tool-home" "$SCRATCH/tool-cwd"
   stage_sources
   local board="$SCRATCH/tool-state/board.json"
@@ -234,6 +237,9 @@ drive_tool() {
 
   run_omp_tool "omp-delete" '{"action":"delete","id":1}' || true
   if [ -f "$board" ]; then cp "$board" "$LOG_DIR/board-after-delete.json"; fi
+
+  run_step "history-prune-120" "$LOG_DIR/history-prune-120.log" \
+    env HOME="$SCRATCH/tool-home" node "$SCRIPTS/history-drive.mjs" "$ROOT" "$SCRATCH/history-prune" || true
 
   node "$SCRIPTS/checks.mjs" tool "$SCRATCH" "$LOG_DIR" "$ROOT"
   redact_artifacts
@@ -411,6 +417,10 @@ write_summary() {
     cat "$LOG_DIR/omp-list.log" 2>/dev/null || true
     printf '\n== canonical board JSON after upsert ==\n'
     cat "$board_after" 2>/dev/null || true
+    printf '\n== board history (sqlite) after tool mutations ==\n'
+    cat "$LOG_DIR/board-history-tool.json" 2>/dev/null || true
+    printf '\n== board history (sqlite) 120-mutation prune ==\n'
+    cat "$LOG_DIR/history-prune-120.log" 2>/dev/null || true
     printf '\n== real omp RPC /project-status ==\n'
     node -e '
       const fs = require("node:fs");
@@ -434,6 +444,8 @@ write_summary() {
     cat "$LOG_DIR/migration-export.log" 2>/dev/null || true
     cat "$LOG_DIR/migration-show.log" 2>/dev/null || true
     cat "$LOG_DIR/migration-restore.log" 2>/dev/null || true
+    printf '\n== migration board history (sqlite) ==\n'
+    cat "$LOG_DIR/board-history-migration.json" 2>/dev/null || true
     printf '\n== migration --exclude-deleted (tombstone drop, ids/nextId kept) ==\n'
     cat "$LOG_DIR/migration-deleted-lossless.log" 2>/dev/null || true
     cat "$LOG_DIR/migration-deleted-export.log" 2>/dev/null || true

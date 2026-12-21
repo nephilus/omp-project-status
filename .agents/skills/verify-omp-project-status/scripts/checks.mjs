@@ -5,8 +5,10 @@ import {
   readFileSync,
   readdirSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 const [mode, scratch, logDir, root] = process.argv.slice(2);
 if (!mode || !scratch || !logDir || !root) {
@@ -36,6 +38,26 @@ function readJson(path) {
     return JSON.parse(text);
   } catch {
     return null;
+  }
+}
+
+function writeJson(path, value) {
+  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function queryHistory(dbPath) {
+  if (!existsSync(dbPath)) return null;
+  const db = new DatabaseSync(dbPath);
+  try {
+    return db
+      .prepare(
+        "SELECT id, ts, row_id, event, subject, description, status, metadata FROM history ORDER BY id ASC",
+      )
+      .all();
+  } catch {
+    return null;
+  } finally {
+    db.close();
   }
 }
 
@@ -170,6 +192,60 @@ function checkTool() {
       afterDelete.rows.length === 0,
     "board-after-delete.json has no rows and keeps nextId",
   );
+  const toolHistoryDb = join(scratch, "tool-state", "board-history.db");
+  const toolHistory = queryHistory(toolHistoryDb);
+  writeJson(join(logDir, "board-history-tool.json"), toolHistory ?? []);
+  const toolHistoryMetadata = Array.isArray(toolHistory)
+    ? toolHistory.map((entry) => {
+        try {
+          return JSON.parse(entry.metadata);
+        } catch {
+          return null;
+        }
+      })
+    : [];
+  check(
+    "tool.history.db",
+    existsSync(toolHistoryDb),
+    `board-history.db beside board.json at ${toolHistoryDb}`,
+  );
+  check(
+    "tool.history.rows",
+    Array.isArray(toolHistory) &&
+      toolHistory.length === 3 &&
+      JSON.stringify(toolHistory.map((entry) => entry.event)) ===
+        JSON.stringify(["create", "update", "delete"]) &&
+      toolHistory.every((entry) => entry.row_id === 1) &&
+      JSON.stringify(toolHistory.map((entry) => entry.subject)) ===
+        JSON.stringify([
+          "verify-project: initial state",
+          "verify-project: blocked state",
+          "verify-project: blocked state",
+        ]) &&
+      JSON.stringify(toolHistory.map((entry) => entry.status)) ===
+        JSON.stringify(["pending", "blocked", "blocked"]) &&
+      toolHistory.every((entry) => isoString(entry.ts)) &&
+      toolHistoryMetadata.every((metadata) => metadata && typeof metadata === "object"),
+    "one history row per tool mutation (create/update/delete) with row id 1 and recorded row state",
+  );
+  const pruneDb = join(scratch, "history-prune", "board-history.db");
+  const pruneHistory = queryHistory(pruneDb);
+  writeJson(join(logDir, "board-history-prune.json"), pruneHistory ?? []);
+  check(
+    "tool.history.prune.step",
+    stepExit("history-prune-120") === 0,
+    `expected history-prune-120 exit 0, got ${stepExit("history-prune-120")}`,
+  );
+  check(
+    "tool.history.prune.120",
+    existsSync(pruneDb) &&
+      Array.isArray(pruneHistory) &&
+      pruneHistory.length === 100 &&
+      pruneHistory.every((entry, index) => entry.id === index + 21 && entry.row_id === index + 21) &&
+      pruneHistory[0].subject === "prune: 21" &&
+      pruneHistory[99].subject === "prune: 120",
+    "120 mutations retain the newest 100 history rows (ids and row ids 21..120)",
+  );
   check(
     "tool.file.mode.0600",
     existsSync(boardPath) && modeOf(boardPath) === 0o600,
@@ -209,6 +285,17 @@ function checkCommand() {
     "command.prompt.result",
     readText(join(logDir, "rpc-output.log")).includes('"prompt_result"'),
     "RPC mode returned prompt_result",
+  );
+  const commandHistoryDb = join(scratch, "command-state", "board-history.db");
+  const commandHistory = queryHistory(commandHistoryDb);
+  writeJson(join(logDir, "board-history-command.json"), commandHistory ?? []);
+  check(
+    "command.history.readonly",
+    Array.isArray(commandHistory) &&
+      commandHistory.length === 2 &&
+      commandHistory.every((entry) => entry.event === "export") &&
+      JSON.stringify(commandHistory.map((entry) => entry.row_id)) === JSON.stringify([1, 2]),
+    "export-pi wrote 2 history rows and readonly /project-status did not append",
   );
 }
 
@@ -389,6 +476,44 @@ function checkMigration() {
       JSON.stringify(deletedReexport.rows.map((row) => row.id)) === JSON.stringify([1, 2]),
     "deleted-filtered board round-trips through restore-pi and re-export",
   );
+  const migHistoryDb = join(scratch, "migration", "mig-state", "board-history.db");
+  const migHistory = queryHistory(migHistoryDb);
+  const migHistory2 = queryHistory(join(scratch, "migration", "mig-state2", "board-history.db"));
+  writeJson(join(logDir, "board-history-migration.json"), migHistory ?? []);
+  check(
+    "migration.history.export",
+    Array.isArray(migHistory) &&
+      migHistory.length === 2 &&
+      migHistory.every((entry) => entry.event === "export") &&
+      JSON.stringify(migHistory.map((entry) => entry.row_id)) === JSON.stringify([1, 2]) &&
+      JSON.stringify(JSON.parse(migHistory[0].metadata)) === JSON.stringify({ source: "example" }),
+    "export-pi appends one history row per exported row and preserves metadata",
+  );
+  check(
+    "migration.history.roundtrip",
+    Array.isArray(migHistory) &&
+      migHistory.length === 2 &&
+      Array.isArray(migHistory2) &&
+      migHistory2.length === 2 &&
+      migHistory2.every((entry) => entry.event === "export") &&
+      JSON.stringify(migHistory.map((entry) => entry.subject)) === JSON.stringify(migHistory2.map((entry) => entry.subject)),
+    "history stays beside the original board and the re-exported board through restore/re-export",
+  );
+  check(
+    "migration.history.deleted",
+    (() => {
+      const lossless = queryHistory(join(scratch, "migration", "deleted-lossless", "board-history.db"));
+      const filtered = queryHistory(join(scratch, "migration", "deleted-filtered", "board-history.db"));
+      return (
+        Array.isArray(lossless) &&
+        lossless.length === 4 &&
+        Array.isArray(filtered) &&
+        filtered.length === 2 &&
+        filtered.every((entry) => entry.event === "export")
+      );
+    })(),
+    "lossless export records 4 rows and --exclude-deleted records 2 rows",
+  );
 }
 
 function checkPilot() {
@@ -499,6 +624,16 @@ function checkPilot() {
       /"toolResult"/.test(mockLog) &&
       /Created row\./.test(mockLog),
     "real omp --profile chief discovered extensions/omp-project-status.js and ran project_status",
+  );
+  const pilotHistory = queryHistory(join(p, "state", "board-history.db"));
+  check(
+    "pilot.history.rows",
+    Array.isArray(pilotHistory) &&
+      pilotHistory.length === 1 &&
+      pilotHistory[0].event === "create" &&
+      pilotHistory[0].row_id === 1 &&
+      pilotHistory[0].subject === "pilot-profile: ready",
+    "real omp profile tool mutation appended history beside the pilot board.json",
   );
 }
 

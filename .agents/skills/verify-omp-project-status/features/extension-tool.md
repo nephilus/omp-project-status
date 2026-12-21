@@ -8,6 +8,7 @@ An omp agent calls the extension tool `project_status` to list, upsert, or delet
 - `tool.upsert.create` — creates row id 1 with default status `pending`, provided subject/description/owner, metadata `{}`, ISO `updatedAt`, `nextId=2`, and prints `Created row.` plus the formatted row.
 - `tool.upsert.update` — updates row by `id`, preserves `owner` and `metadata`, sets new subject/status/description and a new `updatedAt`, and prints `Updated row.`.
 - `tool.delete` — deletes an existing row, keeps `nextId`, and prints `Deleted row.` plus remaining count.
+- `tool.history` — create/update/delete each append one row to `board-history.db` beside the board JSON (event `create`/`update`/`delete`, affected row id and row state, ISO `ts`, JSON metadata); `list` appends nothing. See `board-history.md`.
 - `tool.validation` — missing subject on create, invalid id, unknown action, and deleting a missing row reject with explicit errors.
 
 ## How to get to it (user POV)
@@ -30,8 +31,8 @@ MOCK_TOOL_ARGS='{"action":"...", ...}'
 ```
 
 The driver stages exact copies of `src/extension.js`, `src/board.js`,
-`src/board-actions.js`, and `scripts/mock-model.mjs` into
-`<scratch>/staged/` and runs omp with `--cwd <scratch>/tool-cwd` (a scratch
+`src/board-actions.js`, `src/board-history.js`, and `scripts/mock-model.mjs`
+into `<scratch>/staged/` and runs omp with `--cwd <scratch>/tool-cwd` (a scratch
 directory), resolving a runnable omp binary via `OMP_BIN` detection rather than
 a broken first PATH entry or a worktree project scan hang. Each real omp
 process runs:
@@ -52,7 +53,8 @@ The mock provider receives the user message, emits a `toolCall` with `MOCK_TOOL_
 - stdout contains `Created row.`, `Updated row.`, `Deleted row.`, the row summaries, and `MOCK_DONE`;
 - `mock-provider.log` contains a `toolResult` with the extension text (proving the tool actually ran inside omp);
 - board snapshots match expected rows/status/description/owner/nextId and preserve `owner` on update;
-- board file mode is `0600`, parent mode `0700`, and the isolated profile exists under `<scratch>/tool-home/.omp/profiles/omp-project-status-verify-tool`.
+- board file mode is `0600`, parent mode `0700`, and the isolated profile exists under `<scratch>/tool-home/.omp/profiles/omp-project-status-verify-tool`;
+- `board-history.db` exists beside the scratch board with one history row per tool mutation (create/update/delete, row id 1, recorded state), and a 120-upsert scratch run retains the newest 100 history ids/row ids.
 
 ## Gotchas
 

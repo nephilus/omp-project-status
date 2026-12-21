@@ -7,6 +7,7 @@ import {
   upsertRow,
   writeBoard,
 } from "./board.js";
+import { recordBoardHistory } from "./board-history.js";
 
 export const PROJECT_STATUS_TOOL_DESCRIPTION =
   "Read or update a static, file-backed project status board. Rows carry id, subject/status line, current detail, and updated timestamp. This is for standing project rows, not live session todos.";
@@ -76,6 +77,15 @@ function upsertAt(boardPath, params = {}) {
     { now },
   );
   const written = writeBoard(boardPath, board, { now });
+  recordBoardHistory(boardPath, {
+    ts: now,
+    rowId: row.id,
+    event: created ? "create" : "update",
+    subject: row.subject,
+    description: row.description,
+    status: row.status,
+    metadata: row.metadata,
+  });
   const verb = created ? "Created" : "Updated";
   return {
     text: `${verb} row.\n${formatRow(row)}\nBoard: ${boardPath} (${written.rows.length} ${
@@ -97,6 +107,15 @@ function deleteAt(boardPath, params = {}) {
   const now = new Date().toISOString();
   const { board, deleted } = deleteRow(before, params.id, { now });
   const written = writeBoard(boardPath, board, { now });
+  recordBoardHistory(boardPath, {
+    ts: now,
+    rowId: deleted.id,
+    event: "delete",
+    subject: deleted.subject,
+    description: deleted.description,
+    status: deleted.status,
+    metadata: deleted.metadata,
+  });
   return {
     text: `Deleted row.\n${formatRow(deleted)}\nBoard: ${boardPath} (${written.rows.length} ${
       written.rows.length === 1 ? "row" : "rows"

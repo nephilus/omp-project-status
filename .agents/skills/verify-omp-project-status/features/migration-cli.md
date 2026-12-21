@@ -14,6 +14,7 @@
 - `migration.reexport` — extracting the restored session yields the same rows and `nextId` (row `updatedAt` naturally reflects the new session snapshot timestamp).
 - `migration.no-snapshot` — an input session with no `rpiv-todo-state` entry exits 1 with `No rpiv-todo-state snapshot found in Pi session`.
 - `migration.usage` — missing required flags and unknown options exit 2 with usage text.
+- `migration.history` — `export-pi` appends one `export` history row per written board row to `board-history.db` beside the output board (metadata preserved as JSON); `show` and `restore-pi` read the board and append nothing; show/re-export history stays beside each board path.
 
 ## How to get to it (user POV)
 
@@ -41,7 +42,7 @@ Workflow:
 5. `export-pi --session <scratch>/migration/no-snapshot.jsonl --out ...` -> expected exit 1 in `verify/migration-no-snapshot.log`
 6. Deleted-row fixture: lossless export, `--exclude-deleted` export, `show`, `restore-pi`, filtered re-export -> `verify/migration-deleted-*.log`
 
-`checks.mjs migration` asserts step exit codes, output summaries, exported board shape (version 1, nextId 3, 2 rows, metadata `{source:"example"}`, owner `team`), modes `0600`/`0700`, restored session header/custom entry/tasks/nextId, `0600` restored file, re-export equality ignoring `updatedAt`, the deleted-row lossless/filtered shapes, and the empty-session error message. Unit tests in `test/pi-todo.test.js` and `test/cli.test.js` cover duplicate ids, malformed JSON, missing fields, `--exclude-deleted`, `--json`, env board path resolution, and usage exit 2.
+`checks.mjs migration` asserts step exit codes, output summaries, exported board shape (version 1, nextId 3, 2 rows, metadata `{source:"example"}`, owner `team`), modes `0600`/`0700`, restored session header/custom entry/tasks/nextId, `0600` restored file, re-export equality ignoring `updatedAt`, the deleted-row lossless/filtered shapes, the empty-session error message, and SQLite history rows beside the exported boards (2 export rows with metadata, re-export history with original preserved, 4 lossless / 2 filtered deleted-fixture rows). Unit tests in `test/pi-todo.test.js` and `test/cli.test.js` cover duplicate ids, malformed JSON, missing fields, `--exclude-deleted`, `--json`, env board path resolution, and usage exit 2.
 
 ## Gotchas
 

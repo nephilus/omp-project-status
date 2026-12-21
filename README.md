@@ -2,7 +2,7 @@
 
 A small omp extension and migration CLI for a static, file-backed project status board. The OpenCode V2 board plugin and TUI panel live in the separate [nephilus/opencode-project-status](https://github.com/nephilus/opencode-project-status) repository.
 
-- No daemon, no server, no shared-state service: one readable JSON file on disk.
+- No daemon, no server, no shared-state service: one readable JSON file on disk, plus an adjacent SQLite rolling history (`board-history.db`).
 - Agent tool `project_status` (`list`, `upsert`, `delete`) with readable row output.
 - TUI command `/project-status` for viewing the board.
 - Pi `rpiv-todo` migration helpers: export the latest snapshot from a Pi session JSONL to board JSON (lossless by default, or `--exclude-deleted` to drop tombstones), and restore board JSON back to a Pi-loadable session snapshot.
@@ -42,6 +42,18 @@ The package manifest also exposes `pi.extensions` at `./src/extension.js` for pa
 Writes create a missing board directory with mode `0700`, then atomically replace the JSON file via a same-directory temporary file with mode `0600` and `fsync` + `rename`. Existing parent directories are not chmodded. The file is plain readable JSON; do not put secrets in row subjects or descriptions.
 
 Single-writer / last-write-wins: atomic replacement prevents partial files, but there is no lock between concurrent writers.
+
+## Board history
+
+Every board mutation also appends one row to `board-history.db` beside the
+resolved board JSON (for example `~/.local/state/omp-project-status/board-history.db`
+next to `board.json`). It uses Node's built-in `node:sqlite` (`DatabaseSync`,
+Node 22+) with no npm dependency. Table `history` stores `id`, `ts`, `row_id`,
+`event` (`create`, `update`, `delete`, or `export`), `subject`, `description`,
+`status`, and `metadata` as JSON text. Each insert and a deterministic prune to
+the newest 100 rows run in one transaction, so the file stays bounded. Reads
+(`list`, `show`, `/project-status`, `restore-pi`) do not append history and the
+board JSON format is unchanged.
 
 ## Extension surface
 
