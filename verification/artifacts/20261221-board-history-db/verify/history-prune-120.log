@@ -1,0 +1,18 @@
+{
+  "boardPath": "/tmp/verify-omp-project-status-20261221-board-history-db/history-prune/board.json",
+  "dbPath": "/tmp/verify-omp-project-status-20261221-board-history-db/history-prune/board-history.db",
+  "mutations": 120,
+  "count": 100,
+  "oldest": {
+    "id": 21,
+    "row_id": 21,
+    "event": "create",
+    "subject": "prune: 21"
+  },
+  "newest": {
+    "id": 120,
+    "row_id": 120,
+    "event": "create",
+    "subject": "prune: 120"
+  }
+}

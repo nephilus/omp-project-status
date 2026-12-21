@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { atomicWriteFile, formatBoard, readBoard, resolveBoardPath, writeBoard } from "../src/board.js";
+import { recordBoardHistory } from "../src/board-history.js";
 import { boardFromPiSessionText, restorePiSessionJsonl } from "../src/pi-todo.js";
 
 const USAGE = `usage:
@@ -89,6 +90,19 @@ function main(argv) {
         excludeDeleted: Boolean(flags["exclude-deleted"]),
       });
       const written = writeBoard(outPath, board);
+      const ts = new Date().toISOString();
+      recordBoardHistory(
+        outPath,
+        written.rows.map((row) => ({
+          ts,
+          rowId: row.id,
+          event: "export",
+          subject: row.subject,
+          description: row.description,
+          status: row.status,
+          metadata: row.metadata,
+        })),
+      );
       process.stdout.write(
         `Exported ${written.rows.length} rows from ${sessionPath} to ${outPath} (nextId=${written.nextId})\n`,
       );

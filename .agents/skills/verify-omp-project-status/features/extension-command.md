@@ -1,6 +1,6 @@
 # Extension command (`/project-status`)
 
-`/project-status` is registered by the extension and shows the readable board via `ctx.ui.notify(text, "info")`. It works without a model call and without modifying the board.
+`/project-status` is registered by the extension and shows the readable board via `ctx.ui.notify(text, "info")`. It works without a model call and without modifying the board or appending board history.
 
 ## Sub-features
 
@@ -36,7 +36,7 @@ Then `scripts/rpc-drive.mjs` spawns (with staged extension/mock copies and
 
 with `HOME=<scratch>/command-home`, `OMP_PROJECT_STATUS_BOARD=<scratch>/command-state/command-board.json`, `OMP_BIN=<runnable omp>`, and after 250 ms writes `{"type":"prompt","message":"/project-status"}`. It records stdout lines to `verify/rpc-output.log`, stderr to `verify/rpc-stderr.log`, and stops after `prompt_result` (or 25 s timeout).
 
-`checks.mjs command` asserts `rpc-command` step exit 0, `project-status` appears in RPC output, notify text contains the rendered board and both rows, and `prompt_result` is present.
+`checks.mjs command` asserts `rpc-command` step exit 0, `project-status` appears in RPC output, notify text contains the rendered board and both rows, `prompt_result` is present, and the export-created `board-history.db` still has exactly its 2 export rows (the read-only command did not append).
 
 ## Gotchas
 
