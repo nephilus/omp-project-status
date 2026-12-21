@@ -58,6 +58,22 @@ installed copy through a fake TUI host in isolated temp HOME/XDG state.
 - **No Chief gating change / no writes** — the TUI plugin only reads the board
   for display. The existing server plugin's explicit live-Chief-session gating
   for `project_status` and `/project-status` is unchanged.
+- **Real theme and OpenTUI surface (OpenCode v2.5.1)** — inspected the bundled
+  `/usr/lib/opencode/opencode` (`opencode v2.5.1`) and used the same APIs as
+  built-in TUI plugins: `context.theme` exposes semantic tokens
+  `text.base`, `text.muted`, `text.faint`, `text.action.primary.*`,
+  `text.feedback.{error,warning,success,info}.base`, `background.base`,
+  `background.raised.{base,high}`, `surface`, and hue scales via the theme
+  builder (`hue.accent.200`, `hue.interactive.200`, `hue.cyan.200`). The
+  panel renders real OpenTUI `box`, `text`, `span`, and `b` nodes: `text`
+  accepts `fg`/`attributes`/`wrapMode`, `span` accepts `style: { fg }`,
+  `b` is bold, and `box` accepts flex/padding props. No raw ANSI escape codes
+  or hardcoded colors are used. `resolveThemePalette` probes the semantic
+  tokens first, then common nested/alias shapes (`tokens`, `colors`, `theme`
+  roots, `hue.cyan.200`/`text.feedback.info.base`/`accent` for active, etc.),
+  and returns undefined roles when the theme or token is missing so the host
+  default foreground stays readable and glyph/bold hierarchy survives in
+  fake-host/missing-theme contexts.
 
 ## Sub-features
 
@@ -71,21 +87,36 @@ installed copy through a fake TUI host in isolated temp HOME/XDG state.
   `deleted`/`archived` (case-insensitive, trimmed) or metadata
   `deleted: true`/`archived: true` are omitted; all other rows (`pending`,
   `active`, `blocked`, custom ongoing statuses) remain in board order.
-- `opencode-tui.render` — header `Project status`, one blank line, then
-  visible rows in board order using the row `subject`, with one blank line
-  between each project block (no leading/trailing blank beyond the heading
-  separator and no trailing spaces on any line). Subject whitespace and
-  embedded newlines/tabs collapse to single spaces; each subject word-wraps at
-  word boundaries to the panel content width (`width - 2` columns padding,
-  minimum sane content width 4 columns), preserving every word with no `…`
-  truncation. Only a single unbreakable token wider than the content width is
-  split into width-sized chunks. Wrapped continuation lines stay in their
-  project block; width changes are read reactively and re-wrap. The heading
-  stays single-line and may truncate with `…` at very narrow widths. Empty,
-  missing, and deleted-only boards render `No active rows.`; malformed
-  JSON/schema/rows render `Project status unavailable` + `Board file is
-  malformed.`; invalid config renders `Project status unavailable` + `Board
-  config is invalid.` Messages and details wrap to width and never throw.
+- `opencode-tui.render` — visually distinct header `Project status · N`
+  (visible project count) in bold accent with a width-matched `─` divider in
+  the theme border color and one blank line, then visible rows in board order
+  using the row `subject`, with one blank line between each project block (no
+  leading/trailing blank beyond the header/divider separator and no trailing
+  spaces on any line). Each block starts with a shape-distinct tone glyph and
+  space (`✗` error, `!` warning, `✓` success, `●` active, `○` neutral),
+  followed by inline `Name: detail` with the name before the first colon bold
+  in `text.base` and detail in `text.muted`; continuation lines carry a
+  two-column hanging indent aligned under the name (`  detail`). Tones are
+  deterministic by priority error > warning > success > active > neutral,
+  matching fail/failed/failing/error/blocked/red, warn/pending/await/open/
+  deferred/parked/follow-up/not verified/not met/blocker(s), pass/passed/
+  merged/green/verified/live/done/closed, and running/working/building/
+  verifier/in progress/active/scheduled/queued/started; `blockers parked`
+  stays warning. A blocked/error row status escalates to error and status
+  supplies a tone when the subject is neutral. Subject whitespace and embedded
+  newlines/tabs collapse to single spaces; each subject word-wraps at word
+  boundaries to the panel content width (`width - 2` columns padding, minimum
+  sane content width 4 columns) with two columns reserved for glyph/indent,
+  preserving every word with no `…` truncation. Only a single unbreakable
+  token wider than the content width is split into width-sized chunks. Wrapped
+  continuation lines stay in their project block; width changes are read
+  reactively and re-wrap. The heading stays single-line and may truncate with
+  `…` at very narrow widths. Empty, missing, and deleted-only boards render
+  header count 0, divider, and `No active rows.`; malformed JSON/schema/rows
+  render header count 0, divider, `Project status unavailable` + `Board file
+  is malformed.`; invalid config renders `Project status unavailable` +
+  `Board config is invalid.` Messages and details wrap to width and never
+  throw; error messages use the error tone, muted messages use detail color.
 - `opencode-tui.refresh` — watches the resolved board directory with
   `fs.watch` for create/change/rename/delete (atomic board replacement is a
   rename), with a non-resetting debounce and an unref'd 250 ms poll fallback
@@ -145,25 +176,33 @@ then:
    `.../plugins/opencode-project-status/tui.js` default plugin and builds a
    fake TUI host matching the real API surface (`ui.slot` placement
    validation, reactive `ui.router.current`, `ui.panel.open/close/current`
-   session-route semantics, `ui.toast.show`, `keymap.layer`). It verifies slot
-   registration (`append=app`, `append=session.panel`), keymap command
+   session-route semantics, `ui.toast.show`, `keymap.layer`, real-shaped
+   `context.theme` semantic tokens). It verifies slot registration
+   (`append=app`, `append=session.panel`), keymap command
    (`opencode-project-status.toggle`, `<leader>d`, palette), no auto-open on
    home, auto-open on session route, toggle close/open, auto-open on session
-   route change, pending/active/blocked filtering with deleted/archived
-   exclusion in board order, newline/tab collapse, word wrapping with blank
-   project-block separators, long-token fallback, narrow-width re-wrap without
-   content loss, reactive width change back to wide, no trailing spaces,
-   non-matching panel name rendering nothing, missing/malformed boards,
-   reactive board file refresh (watcher), and session-change refresh (watcher
-   disabled), writing board fixtures with the installed `board.js`.
+   route change, styled board-order rendering (header count + accent/bold,
+   border divider, blank separator, tone glyphs/colors for representative
+   real-board subjects plus pending/active/blocked/neutral, bold project name,
+   muted detail, two-column hanging indent, theme token assertions on real
+   JSX tree props), deleted/archived exclusion, newline/tab collapse, word
+   wrapping with blank project-block separators, long-token fallback,
+   narrow-width re-wrap with hanging indent and content preservation, reactive
+   width change back to wide, no trailing spaces, missing-theme fallback (same
+   text/bold hierarchy, no hardcoded colors), non-matching panel name rendering
+   nothing, missing/malformed boards, reactive board file refresh (watcher),
+   and session-change refresh (watcher disabled), writing board fixtures with
+   the installed `board.js`.
 3. Runs `opencode/install-tui.mjs uninstall` twice; checks remove matching
    files/dir only, leave server plugin/helper + unrelated plugin + omp/Pi
    sentinels intact, and report `absent` on rerun.
 
 `checks.mjs opencode-tui` asserts step exits, layout/modes/import rewrite,
 install/idempotence, drive output (registration, auto-open/toggle/route,
-filtered/ordered wrapped blocks with blank separators, width re-wrap without
-content loss, empty/malformed, watcher/session refresh, board modes), and uninstall cleanup/idempotence.
+styled header/divider/tone/name/detail JSX props and theme colors, filtered/
+ordered wrapped blocks with blank separators and hanging indent, width re-wrap
+without content loss, missing-theme fallback, empty/malformed, watcher/session
+refresh, board modes), and uninstall cleanup/idempotence.
 
 ## Gotchas
 

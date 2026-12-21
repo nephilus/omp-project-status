@@ -165,17 +165,34 @@ Placement and visible behavior:
   by host `session.sidebar.toggle`/`<leader>b`). The plugin uses the preferred
   panel auto-open and documents this instead of claiming always-visible
   sidebar content; an active panel takes precedence over the sidebar.
-- **Content** — visible rows in board order using `subject`, exported as
-  readable blocks separated by one blank line (and one blank line after the
-  `Project status` heading): excludes status `deleted`/`archived` (and metadata
-  flags), keeps pending/active/blocked/custom rows; collapses whitespace and
-  embedded newlines/tabs to single spaces; word-wraps each subject to the
-  panel content width (panel width minus 2 columns padding, minimum sane width
-  of 4 columns) preserving every word, breaking only an unbreakable token
-  wider than the pane and never truncating rows with `…`. Width changes
-  re-wrap reactively. Missing/empty/deleted-only boards show `No active rows.`;
-  malformed/invalid boards show `Project status unavailable` plus a wrapped
-  detail line safely without throwing. No line carries trailing spaces.
+- **Content, hierarchy, and theme** — the panel header is
+  `Project status · N` (visible project count) in bold accent color, followed
+  by a width-matched `─` rule in the theme border color and one blank line.
+  Each visible row in board order becomes a glyph-marked project block:
+  `✓ Portstamp: idle; main 34c42bc; PR #16` with continuation
+  `  merged; verifier PASS; CI green` indented two columns under the name.
+  The project name before the first `:` is bold `text.base`; detail is muted
+  `text.muted`; the tone glyph is colored and shape-distinct (`✗` error,
+  `!` warning, `✓` success, `●` active, `○` neutral). Tones use priority
+  error > warning > success > active > neutral from the subject words (with
+  blocked/error status escalation and status fallback when the subject is
+  neutral; `blockers parked` stays warning). All styling comes from the real
+  OpenCode v2.5.1 `context.theme` semantic tokens
+  (`hue.accent.200`, `hue.cyan.200`, `text.base`, `text.muted`,
+  `text.feedback.{error,warning,success,info}.base`, `border.base`) via
+  OpenTUI `box`/`text`/`span`/`b` nodes and `fg`/`style.fg` props, with no
+  raw ANSI or hardcoded colors. Missing or partial themes omit colors and keep
+  the glyph/bold hierarchy readable in the host default foreground. Rows
+  exclude status `deleted`/`archived` (and metadata flags), keep
+  pending/active/blocked/custom rows, collapse whitespace/newlines/tabs, and
+  word-wrap to panel content width (panel width minus 2 padding, 4-column
+  minimum; two columns reserved for glyph/indent) preserving every word and
+  never truncating rows with `…`. Width changes re-wrap reactively. One blank
+  line separates project blocks. Missing/empty/deleted-only boards show
+  `Project status · 0`, the divider, and `No active rows.`; malformed/invalid
+  boards show the same header/divider plus `Project status unavailable` and a
+  wrapped detail line safely without throwing. No line carries trailing
+  spaces.
 - **Refresh** — watches the resolved board directory for
   create/change/rename/delete with a debounced refresh plus unref'd poll
   fallback for missing parents; also re-reads on reactive `panel.sessionID`

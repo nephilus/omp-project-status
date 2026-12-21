@@ -8,6 +8,23 @@ export const MIN_CONTENT_WIDTH = 4;
 export const DEFAULT_POLL_INTERVAL_MS = 250;
 export const EMPTY_MESSAGE = "No active rows.";
 export const UNAVAILABLE_MESSAGE = "Project status unavailable";
+export const PANEL_TITLE = "Project status";
+export const HANGING_INDENT = "  ";
+export const TONE_ORDER = Object.freeze(["error", "warning", "success", "active", "neutral"]);
+export const TONE_GLYPHS = Object.freeze({
+  error: "✗",
+  warning: "!",
+  success: "✓",
+  active: "●",
+  neutral: "○",
+});
+
+const ERROR_TONE_RE = /\b(?:fail(?:s|ed|ing|ure)?|error(?:s|ed)?|blocked|red)\b/i;
+const WARNING_TONE_RE =
+  /\b(?:warn(?:ing|s)?|pending|await(?:s|ing|ed)?|open|deferred|parked|follow[- ]?up|blockers?)\b|\bnot verified\b|\bnot met\b/i;
+const SUCCESS_TONE_RE = /\b(?:pass(?:es|ed|ing)?|merge[ds]?|merges?|green|verified|live|done|closed)\b/i;
+const ACTIVE_TONE_RE =
+  /\b(?:running|working|building|verifier|scheduled|queued|started|active)\b|\bin[- ]progress\b/i;
 
 function nonEmptyString(value) {
   return typeof value === "string" && value.trim().length > 0;
@@ -39,6 +56,176 @@ export function compactSubject(value) {
     .replace(/\s+/g, " ")
     .trim();
   return text || "(untitled)";
+}
+
+function normalizeStatus(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+function toneFromText(text) {
+  if (ERROR_TONE_RE.test(text)) return "error";
+  if (WARNING_TONE_RE.test(text)) return "warning";
+  if (SUCCESS_TONE_RE.test(text)) return "success";
+  if (ACTIVE_TONE_RE.test(text)) return "active";
+  return "neutral";
+}
+
+/**
+ * Deterministic project tone with priority error > warning > success > active
+ * > neutral. The subject is the primary source; a blocked/error row status
+ * escalates to error, and status supplies a tone when the subject is neutral.
+ * Word boundaries keep phrases like "blockers parked" out of the error tone.
+ */
+export function deriveTone(subject, status) {
+  const subjectTone = toneFromText(String(subject ?? ""));
+  const statusTone = toneFromText(normalizeStatus(status));
+  if (statusTone === "error") return "error";
+  if (subjectTone !== "neutral") return subjectTone;
+  return statusTone;
+}
+
+/**
+ * Splits a compacted subject at its first colon into a display name and
+ * detail while preserving the full subject (including the colon) in
+ * displayText. Subjects without a colon are all name.
+ */
+export function parseProjectSubject(value) {
+  const subject = compactSubject(value);
+  const match = /^([^:]+):\s*(.*)$/.exec(subject);
+  if (match) {
+    const name = match[1].trim();
+    const detail = match[2].trim();
+    if (name && detail) return { subject, name, detail, displayText: `${name}: ${detail}` };
+  }
+  return { subject, name: subject, detail: "", displayText: subject };
+}
+
+function readThemePath(root, path) {
+  let current = root;
+  for (const key of path.split(".")) {
+    if (current === null || current === undefined) return undefined;
+    try {
+      current = current[key];
+    } catch {
+      return undefined;
+    }
+  }
+  return current;
+}
+
+function pickThemeColor(roots, paths) {
+  for (const path of paths) {
+    for (const root of roots) {
+      const value = readThemePath(root, path);
+      if (typeof value === "string" && value.trim().length > 0) return value;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Resolves the OpenCode TUI semantic theme shape exposed as `context.theme`
+ * (`text.base`, `text.muted`, `text.feedback.*.base`, `border.base`,
+ * `hue.*` scales) into the panel's role colors. Missing or partial themes
+ * yield undefined roles so the host default foreground stays readable; no
+ * hardcoded colors are used.
+ */
+export function resolveThemePalette(theme) {
+  const roots = [];
+  const addRoot = (root) => {
+    if (root && (typeof root === "object" || typeof root === "function") && !roots.includes(root)) {
+      roots.push(root);
+    }
+  };
+  addRoot(theme);
+  addRoot(readThemePath(theme, "tokens"));
+  addRoot(readThemePath(theme, "colors"));
+  addRoot(readThemePath(theme, "theme"));
+  const header = pickThemeColor(roots, [
+    "hue.accent.200",
+    "hue.accent.400",
+    "hue.interactive.200",
+    "text.action.primary.focused",
+    "text.accent",
+    "accent",
+    "primary",
+  ]);
+  const name = pickThemeColor(roots, ["text.base", "base", "foreground"]);
+  const detail = pickThemeColor(roots, ["text.muted", "muted", "text.faint", "faint"]);
+  const divider = pickThemeColor(roots, [
+    "border.base",
+    "border",
+    "text.faint",
+    "faint",
+    "text.muted",
+    "muted",
+  ]);
+  const tones = {
+    error: pickThemeColor(roots, ["text.feedback.error.base", "feedback.error.base", "error"]),
+    warning: pickThemeColor(roots, ["text.feedback.warning.base", "feedback.warning.base", "warning"]),
+    success: pickThemeColor(roots, ["text.feedback.success.base", "feedback.success.base", "success"]),
+    active: pickThemeColor(roots, [
+      "hue.cyan.200",
+      "hue.cyan.400",
+      "hue.interactive.200",
+      "text.feedback.info.base",
+      "feedback.info.base",
+      "accent",
+      "hue.accent.200",
+    ]),
+    neutral: pickThemeColor(roots, ["text.muted", "muted", "text.faint", "faint"]),
+  };
+  return { header, divider, name, detail, tones };
+}
+
+function buildRowBlock(row, maxWidth) {
+  const subject = compactSubject(row?.subject);
+  const tone = deriveTone(subject, row?.status);
+  const glyph = TONE_GLYPHS[tone];
+  const parsed = parseProjectSubject(subject);
+  const bodyWidth = Math.max(1, maxWidth - 2);
+  const wrapped = wrapLine(parsed.displayText, bodyWidth);
+  if (wrapped.length === 0) return null;
+  const characters = Array.from(parsed.displayText);
+  const nameLength = parsed.detail
+    ? Array.from(parsed.name).length + 1
+    : Array.from(parsed.name).length;
+  let cursor = 0;
+  const lines = wrapped.map((wrappedLine, index) => {
+    const lineCharacters = Array.from(wrappedLine);
+    while (cursor < characters.length && characters[cursor] === " ") cursor += 1;
+    const offset = cursor;
+    cursor += lineCharacters.length;
+    const nameCount = Math.max(0, Math.min(lineCharacters.length, nameLength - offset));
+    const nameText = lineCharacters.slice(0, nameCount).join("");
+    const detailText = lineCharacters.slice(nameCount).join("");
+    const segments = [];
+    if (index === 0) {
+      segments.push({ role: "glyph", text: glyph }, { role: "space", text: " " });
+    } else {
+      segments.push({ role: "indent", text: HANGING_INDENT });
+    }
+    if (nameText) segments.push({ role: "name", text: nameText });
+    if (detailText) segments.push({ role: "detail", text: detailText });
+    return {
+      text: `${index === 0 ? `${glyph} ` : HANGING_INDENT}${wrappedLine}`,
+      segments,
+    };
+  });
+  return {
+    id: row?.id,
+    subject,
+    status: row?.status,
+    tone,
+    glyph,
+    name: parsed.name,
+    detail: parsed.detail,
+    lines,
+  };
 }
 
 export function contentWidth(width = DEFAULT_PANEL_WIDTH) {
@@ -208,32 +395,73 @@ export function sameSnapshot(left, right) {
 }
 
 /**
- * Body lines for a snapshot. Row subjects wrap at word boundaries to the
- * content width and are separated by one blank line per project block. Empty
- * and error messages wrap too so no content is truncated away.
+ * Structured panel model: styled header/divider plus project blocks whose
+ * lines carry semantic segment roles (glyph/name/detail) and a two-column
+ * hanging indent under the project name. Empty and error views stay wrapped
+ * so no content is truncated away.
+ */
+export function buildPanelModel(snapshot, width = DEFAULT_PANEL_WIDTH) {
+  const maxWidth = contentWidth(width);
+  const safeSnapshot = snapshot && typeof snapshot === "object" ? snapshot : null;
+  const rows =
+    safeSnapshot?.kind === "rows" && Array.isArray(safeSnapshot.rows)
+      ? safeSnapshot.rows
+      : [];
+  const header = truncateLine(`${PANEL_TITLE} · ${rows.length}`, maxWidth);
+  const divider = "─".repeat(maxWidth);
+  const blocks = [];
+  for (const row of rows) {
+    const block = buildRowBlock(row, maxWidth);
+    if (block) blocks.push(block);
+  }
+  const messages = [];
+  if (blocks.length === 0) {
+    if (safeSnapshot?.kind === "rows") {
+      messages.push(...wrapLine(EMPTY_MESSAGE, maxWidth).map((text) => ({ role: "muted", text })));
+    } else if (safeSnapshot?.kind === "empty") {
+      messages.push(
+        ...wrapLine(safeSnapshot.message || EMPTY_MESSAGE, maxWidth).map((text) => ({
+          role: "muted",
+          text,
+        })),
+      );
+    } else if (safeSnapshot?.kind === "error") {
+      messages.push(
+        ...wrapLine(safeSnapshot.message || UNAVAILABLE_MESSAGE, maxWidth).map((text) => ({
+          role: "error",
+          text,
+        })),
+      );
+      if (nonEmptyString(safeSnapshot.detail)) {
+        messages.push(
+          ...wrapLine(safeSnapshot.detail, maxWidth).map((text) => ({ role: "muted", text })),
+        );
+      }
+    } else {
+      messages.push(
+        ...wrapLine(UNAVAILABLE_MESSAGE, maxWidth).map((text) => ({ role: "error", text })),
+      );
+    }
+  }
+  return { width: maxWidth, header, divider, count: rows.length, blocks, messages };
+}
+
+/**
+ * Plain body lines for a snapshot (no header/divider): each project block has
+ * a tone glyph/marker, inline name and detail, a two-column hanging indent on
+ * continuation lines, and one blank line between blocks.
  */
 export function statusLines(snapshot, width = DEFAULT_PANEL_WIDTH) {
-  const maxWidth = contentWidth(width);
-  if (!snapshot || typeof snapshot !== "object") {
-    return wrapLine(UNAVAILABLE_MESSAGE, maxWidth);
+  const model = buildPanelModel(snapshot, width);
+  const lines = [];
+  if (model.blocks.length > 0) {
+    model.blocks.forEach((block, index) => {
+      if (index > 0) lines.push("");
+      for (const line of block.lines) lines.push(line.text);
+    });
+    return lines;
   }
-  if (snapshot.kind === "rows") {
-    const rows = Array.isArray(snapshot.rows) ? snapshot.rows : [];
-    const lines = [];
-    for (const row of rows) {
-      const block = wrapLine(compactSubject(row?.subject), maxWidth);
-      if (block.length === 0) continue;
-      if (lines.length > 0) lines.push("");
-      lines.push(...block);
-    }
-    return lines.length > 0 ? lines : wrapLine(EMPTY_MESSAGE, maxWidth);
-  }
-  if (snapshot.kind === "empty") {
-    const lines = wrapLine(snapshot.message || EMPTY_MESSAGE, maxWidth);
-    return lines.length > 0 ? lines : wrapLine(EMPTY_MESSAGE, maxWidth);
-  }
-  const lines = wrapLine(snapshot.message || UNAVAILABLE_MESSAGE, maxWidth);
-  if (nonEmptyString(snapshot.detail)) lines.push(...wrapLine(snapshot.detail, maxWidth));
+  for (const message of model.messages) lines.push(message.text);
   return lines;
 }
 
