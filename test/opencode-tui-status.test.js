@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
+  MIN_CONTENT_WIDTH,
   compactSubject,
   contentWidth,
   readStatusSnapshot,
@@ -12,6 +13,7 @@ import {
   statusLines,
   truncateLine,
   visibleRows,
+  wrapLine,
 } from "../opencode/tui/status.js";
 import { writeBoard } from "../src/board.js";
 
@@ -78,7 +80,13 @@ test("readStatusSnapshot keeps visible rows in board order and formats one safe 
     assert.equal(snapshot.rows[0].subject, "alpha: pending");
     assert.deepEqual(
       statusLines(snapshot, 80),
-      ["alpha: pending", "gamma: active with newline", "zeta: in progress"],
+      [
+        "alpha: pending",
+        "",
+        "gamma: active with newline",
+        "",
+        "zeta: in progress",
+      ],
     );
     assert.deepEqual(
       visibleRows([
@@ -90,9 +98,21 @@ test("readStatusSnapshot keeps visible rows in board order and formats one safe 
     );
 
     const narrow = statusLines(snapshot, 12);
-    assert.equal(narrow.length, 3);
+    assert.deepEqual(narrow, [
+      "alpha:",
+      "pending",
+      "",
+      "gamma:",
+      "active",
+      "with",
+      "newline",
+      "",
+      "zeta: in",
+      "progress",
+    ]);
     assert.ok(narrow.every((line) => Array.from(line).length <= contentWidth(12)));
-    assert.ok(narrow.every((line) => line.endsWith("…")));
+    assert.ok(narrow.every((line) => !line.endsWith("…")));
+    assert.ok(narrow.every((line) => line === line.trimEnd()));
     assert.equal(truncateLine("abcdefghij", 5), "abcd…");
     assert.equal(truncateLine("abc", 5), "abc");
     assert.equal(truncateLine("a\nb", 10), "a\nb");
@@ -128,6 +148,7 @@ test("missing, empty, deleted-only, malformed, and invalid-config boards are saf
     const missing = readStatusSnapshot({ env });
     assert.equal(missing.kind, "empty");
     assert.deepEqual(statusLines(missing), ["No active rows."]);
+    assert.deepEqual(statusLines(missing, 8), ["No", "active", "rows."]);
 
     writeBoard(env.OMP_PROJECT_STATUS_BOARD, {
       version: 1,
@@ -151,6 +172,13 @@ test("missing, empty, deleted-only, malformed, and invalid-config boards are saf
       "Project status unavailable",
       "Board file is malformed.",
     ]);
+    const narrowMalformed = statusLines(malformed, 10);
+    assert.ok(narrowMalformed.every((line) => Array.from(line).length <= contentWidth(10)));
+    assert.equal(
+      narrowMalformed.join("").replace(/\s+/g, ""),
+      "ProjectstatusunavailableBoardfileismalformed.",
+    );
+    assert.ok(narrowMalformed.every((line) => line === line.trimEnd()));
 
     writeFileSync(
       env.OMP_PROJECT_STATUS_BOARD,
@@ -173,9 +201,85 @@ test("missing, empty, deleted-only, malformed, and invalid-config boards are saf
       "Project status unavailable",
       "Board config is invalid.",
     ]);
+    const narrowInvalid = statusLines(invalidConfig, 8);
+    assert.ok(narrowInvalid.every((line) => Array.from(line).length <= contentWidth(8)));
+    assert.equal(
+      narrowInvalid.join("").replace(/\s+/g, ""),
+      "ProjectstatusunavailableBoardconfigisinvalid.",
+    );
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("wrapLine wraps at word boundaries, preserves all content, and never leaves trailing spaces", () => {
+  assert.deepEqual(
+    wrapLine("Portstamp: idle; main 34c42bc; PR #16 merged; verifier PASS;", 40),
+    ["Portstamp: idle; main 34c42bc; PR #16", "merged; verifier PASS;"],
+  );
+  assert.deepEqual(wrapLine("one two three four", 11), ["one two", "three four"]);
+  assert.deepEqual(wrapLine("one two three four", 100), ["one two three four"]);
+  assert.deepEqual(wrapLine("single", 6), ["single"]);
+  assert.deepEqual(wrapLine("   ", 10), []);
+  // Embedded newlines, tabs, and control characters collapse before wrapping.
+  assert.deepEqual(wrapLine("alpha\nbeta\tgamma\u0007 delta", 12), [
+    "alpha beta",
+    "gamma delta",
+  ]);
+  // Long unbreakable tokens split only when wider than the pane.
+  assert.deepEqual(wrapLine("abcdefghij", 4), ["abcd", "efgh", "ij"]);
+  assert.deepEqual(wrapLine("abcdefgh", 4), ["abcd", "efgh"]);
+  assert.deepEqual(wrapLine("hi abcdefghijklmno ok", 8), [
+    "hi",
+    "abcdefgh",
+    "ijklmno",
+    "ok",
+  ]);
+  const long = "0123456789abcdefghijklmnopqrstuvwxyz";
+  const wrapped = wrapLine(long, 7);
+  assert.equal(wrapped.join(""), long);
+  assert.ok(wrapped.every((line) => Array.from(line).length <= 7));
+  assert.ok(wrapped.every((line) => line === line.trimEnd()));
+  // Word content is never lost or duplicated at any width.
+  const sentence = "alpha beta gamma delta epsilon zeta eta theta";
+  for (const width of [1, 2, 3, 4, 5, 7, 10, 16, 80]) {
+    const lines = wrapLine(sentence, width);
+    assert.ok(lines.every((line) => line.length > 0));
+    assert.ok(lines.every((line) => Array.from(line).length <= Math.max(1, width)));
+    if (width >= 7) assert.equal(lines.join(" "), sentence);
+    else {
+      assert.equal(
+        lines.join(" ").replace(/\s+/g, ""),
+        sentence.replace(/\s+/g, ""),
+      );
+    }
+    assert.ok(lines.every((line) => line === line.trimEnd()));
+  }
+});
+
+test("narrow widths use a sane minimum and do not loop or lose content", () => {
+  assert.equal(contentWidth(0), contentWidth(42));
+  assert.equal(contentWidth(-5), contentWidth(42));
+  assert.equal(contentWidth(Number.NaN), contentWidth(42));
+  assert.equal(contentWidth(3), MIN_CONTENT_WIDTH);
+  const lines = wrapLine("abcdefghij klm", 1);
+  assert.equal(lines.join(""), "abcdefghijklm");
+  assert.ok(lines.every((line) => Array.from(line).length <= 1));
+
+  const snapshot = {
+    kind: "rows",
+    rows: [
+      { id: 1, subject: "alpha: pending", status: "pending" },
+      { id: 2, subject: "supercalifragilistic word", status: "active" },
+    ],
+  };
+  const narrow = statusLines(snapshot, 3);
+  assert.ok(narrow.every((line) => Array.from(line).length <= MIN_CONTENT_WIDTH));
+  assert.ok(narrow.every((line) => line === line.trimEnd()));
+  const blocks = narrow.join("\n").split("\n\n");
+  assert.equal(blocks.length, 2);
+  assert.equal(blocks[0].replace(/\s+/g, ""), "alpha:pending");
+  assert.equal(blocks[1].replace(/\s+/g, ""), "supercalifragilisticword");
 });
 
 test("status watcher refreshes on created, replaced, and removed board files and stops on dispose", async () => {

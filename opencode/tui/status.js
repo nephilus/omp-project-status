@@ -4,6 +4,7 @@ import { resolveBoardPath, readBoard } from "../../src/board.js";
 
 export const HIDDEN_ROW_STATUSES = Object.freeze(["deleted", "archived"]);
 export const DEFAULT_PANEL_WIDTH = 42;
+export const MIN_CONTENT_WIDTH = 4;
 export const DEFAULT_POLL_INTERVAL_MS = 250;
 export const EMPTY_MESSAGE = "No active rows.";
 export const UNAVAILABLE_MESSAGE = "Project status unavailable";
@@ -43,7 +44,7 @@ export function compactSubject(value) {
 export function contentWidth(width = DEFAULT_PANEL_WIDTH) {
   const numeric = Number(width);
   const columns = Number.isFinite(numeric) && numeric > 0 ? Math.floor(numeric) : DEFAULT_PANEL_WIDTH;
-  return Math.max(1, columns - 2);
+  return Math.max(MIN_CONTENT_WIDTH, columns - 2);
 }
 
 export function truncateLine(value, maxWidth) {
@@ -53,6 +54,59 @@ export function truncateLine(value, maxWidth) {
   if (characters.length <= width) return text;
   if (width === 1) return "…";
   return `${characters.slice(0, width - 1).join("")}…`;
+}
+
+/**
+ * Wraps text at word boundaries to fit maxWidth columns. Embedded newlines,
+ * tabs, and control characters collapse to single spaces first. Words are
+ * preserved in order; a word longer than maxWidth alone is split into
+ * maxWidth-sized chunks. Lines never carry leading/trailing spaces and no
+ * characters are dropped.
+ */
+export function wrapLine(value, maxWidth) {
+  const width = Math.max(1, Math.floor(Number(maxWidth) || 1));
+  const text = String(value ?? "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!text) return [];
+  const lines = [];
+  let current = "";
+  let currentLength = 0;
+  const flush = () => {
+    if (currentLength > 0) {
+      lines.push(current);
+      current = "";
+      currentLength = 0;
+    }
+  };
+  for (const word of text.split(" ")) {
+    const characters = Array.from(word);
+    if (characters.length <= width) {
+      const needed = currentLength === 0 ? characters.length : currentLength + 1 + characters.length;
+      if (needed <= width) {
+        current = currentLength === 0 ? characters.join("") : `${current} ${characters.join("")}`;
+        currentLength = needed;
+      } else {
+        flush();
+        current = characters.join("");
+        currentLength = characters.length;
+      }
+      continue;
+    }
+    // Only an unbreakable token wider than the pane is split by characters.
+    flush();
+    let index = 0;
+    while (characters.length - index > width) {
+      lines.push(characters.slice(index, index + width).join(""));
+      index += width;
+    }
+    const remainder = characters.slice(index);
+    current = remainder.join("");
+    currentLength = remainder.length;
+  }
+  flush();
+  return lines;
 }
 
 function malformedDetail(error) {
@@ -153,20 +207,33 @@ export function sameSnapshot(left, right) {
   return true;
 }
 
-/** Body lines for a snapshot; each row is exactly one compacted, width-safe line. */
+/**
+ * Body lines for a snapshot. Row subjects wrap at word boundaries to the
+ * content width and are separated by one blank line per project block. Empty
+ * and error messages wrap too so no content is truncated away.
+ */
 export function statusLines(snapshot, width = DEFAULT_PANEL_WIDTH) {
-  if (!snapshot || typeof snapshot !== "object") {
-    return [truncateLine(UNAVAILABLE_MESSAGE, contentWidth(width))];
-  }
   const maxWidth = contentWidth(width);
+  if (!snapshot || typeof snapshot !== "object") {
+    return wrapLine(UNAVAILABLE_MESSAGE, maxWidth);
+  }
   if (snapshot.kind === "rows") {
-    return snapshot.rows.map((row) => truncateLine(compactSubject(row.subject), maxWidth));
+    const rows = Array.isArray(snapshot.rows) ? snapshot.rows : [];
+    const lines = [];
+    for (const row of rows) {
+      const block = wrapLine(compactSubject(row?.subject), maxWidth);
+      if (block.length === 0) continue;
+      if (lines.length > 0) lines.push("");
+      lines.push(...block);
+    }
+    return lines.length > 0 ? lines : wrapLine(EMPTY_MESSAGE, maxWidth);
   }
   if (snapshot.kind === "empty") {
-    return [truncateLine(snapshot.message || EMPTY_MESSAGE, maxWidth)];
+    const lines = wrapLine(snapshot.message || EMPTY_MESSAGE, maxWidth);
+    return lines.length > 0 ? lines : wrapLine(EMPTY_MESSAGE, maxWidth);
   }
-  const lines = [truncateLine(snapshot.message || UNAVAILABLE_MESSAGE, maxWidth)];
-  if (nonEmptyString(snapshot.detail)) lines.push(truncateLine(snapshot.detail, maxWidth));
+  const lines = wrapLine(snapshot.message || UNAVAILABLE_MESSAGE, maxWidth);
+  if (nonEmptyString(snapshot.detail)) lines.push(...wrapLine(snapshot.detail, maxWidth));
   return lines;
 }
 

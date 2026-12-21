@@ -946,53 +946,134 @@ function checkOpencodeTui() {
     "panel did not auto-open on home, auto-opened on session route, toggled close/open, and reopened on route change",
   );
   const panelText = driveJson("PANEL_TEXT_JSON");
+  const expectedPanelText = [
+    "Project status",
+    "",
+    "verify-tui: pending row",
+    "",
+    "verify-tui: active row with a longer",
+    "subject that wraps cleanly across lines",
+    "",
+    "verify-tui: blocked row",
+  ];
+  const cleanLines = (lines) =>
+    Array.isArray(lines) &&
+    lines.every(
+      (line) =>
+        typeof line === "string" &&
+        line === line.trimEnd() &&
+        !line.includes("\n") &&
+        !line.includes("\t"),
+    );
+  const cleanSpacing = (lines) =>
+    Array.isArray(lines) &&
+    lines.length >= 3 &&
+    typeof lines[0] === "string" &&
+    lines[0].length > 0 &&
+    lines[1] === "" &&
+    lines.at(-1) !== "" &&
+    !lines.some((line, index) => line === "" && lines[index + 1] === "");
   check(
     "opencode-tui.panel.render",
-    JSON.stringify(panelText) ===
-      JSON.stringify([
-        "Project status",
-        "verify-tui: pending row",
-        "verify-tui: active row continued",
-        "verify-tui: blocked row",
-      ]),
-    "panel rendered one line per visible row in board order, collapsing newlines and excluding deleted/archived rows",
+    JSON.stringify(panelText) === JSON.stringify(expectedPanelText) &&
+      cleanLines(panelText) &&
+      cleanSpacing(panelText),
+    "panel rendered wrapped visible rows in board order, collapsed newlines, excluded deleted/archived rows, and separated heading/projects with single blank lines",
+  );
+  check(
+    "opencode-tui.panel.wrap.spacing",
+    /^PANEL_RENDER_BEGIN width=42$/m.test(driveLog) &&
+      /^PANEL_RENDER_END$/m.test(driveLog) &&
+      /^verify-tui: active row with a longer$/m.test(driveLog) &&
+      /^subject that wraps cleanly across lines$/m.test(driveLog) &&
+      panelText[2] === "verify-tui: pending row" &&
+      panelText[3] === "" &&
+      panelText[4] === "verify-tui: active row with a longer",
+    "fake-host drive printed a wrapped multi-line project block with blank separator lines to the visual proof log",
   );
   const narrowText = driveJson("NARROW_TEXT_JSON");
+  const expectedNarrowText = [
+    "Project s…",
+    "",
+    "verify-tui",
+    ": pending",
+    "row",
+    "",
+    "verify-tui",
+    ": active",
+    "row with a",
+    "longer",
+    "subject",
+    "that wraps",
+    "cleanly",
+    "across",
+    "lines",
+    "",
+    "verify-tui",
+    ": blocked",
+    "row",
+  ];
+  const narrowBlocks =
+    Array.isArray(narrowText) && narrowText.length > 2
+      ? narrowText.slice(2).join("\n").split("\n\n")
+      : [];
+  const narrowSubjects = [
+    "verify-tui: pending row",
+    "verify-tui: active row with a longer subject that wraps cleanly across lines",
+    "verify-tui: blocked row",
+  ];
   const narrowMatch = /^NARROW_MAX=(\d+)$/m.exec(driveLog);
   check(
     "opencode-tui.panel.width",
     Array.isArray(narrowText) &&
-      narrowText.length === 4 &&
+      JSON.stringify(narrowText) === JSON.stringify(expectedNarrowText) &&
       narrowText.every((line) => Array.from(line).length <= 10) &&
-      narrowText.slice(1).every((line) => line.endsWith("…")) &&
+      cleanLines(narrowText) &&
+      cleanSpacing(narrowText) &&
+      narrowText.slice(2).every((line) => !line.endsWith("…")) &&
+      narrowBlocks.length === 3 &&
+      narrowBlocks.every(
+        (block, index) =>
+          block.length > 0 &&
+          block.split("\n").every((line) => line.length > 0) &&
+          block.replace(/\s+/g, "") === narrowSubjects[index].replace(/\s+/g, ""),
+      ) &&
+      /^NARROW_RENDER_BEGIN width=12$/m.test(driveLog) &&
+      /^NARROW_RENDER_END$/m.test(driveLog) &&
       narrowMatch &&
       Number(narrowMatch[1]) <= 10 &&
+      /^REWIDEN_MATCH=true$/m.test(driveLog) &&
       JSON.stringify(driveJson("OTHER_PANEL_TEXT_JSON")) === "[]",
-    "narrow pane width truncated every line to content width and another plugin's panel rendered nothing",
+    "narrow width re-wrapped every row within content width without truncation or content loss, widened back reactively, and another plugin's panel rendered nothing",
   );
   check(
     "opencode-tui.panel.empty.malformed",
     JSON.stringify(driveJson("MISSING_TEXT_JSON")) ===
-      JSON.stringify(["Project status", "No active rows."]) &&
+      JSON.stringify(["Project status", "", "No active rows."]) &&
       JSON.stringify(driveJson("MALFORMED_TEXT_JSON")) ===
         JSON.stringify([
           "Project status",
+          "",
           "Project status unavailable",
           "Board file is malformed.",
-        ]),
-    "missing board showed empty view and malformed board showed safe unavailable view",
+        ]) &&
+      cleanSpacing(driveJson("MISSING_TEXT_JSON")) &&
+      cleanSpacing(driveJson("MALFORMED_TEXT_JSON")) &&
+      cleanLines(driveJson("MALFORMED_TEXT_JSON")),
+    "missing board showed safe empty view and malformed board showed safe unavailable view with heading spacing and no trailing spaces",
   );
   check(
     "opencode-tui.panel.refresh",
     JSON.stringify(driveJson("REFRESH_BEFORE_JSON")) ===
-      JSON.stringify(["Project status", "refresh: before"]) &&
+      JSON.stringify(["Project status", "", "refresh: before"]) &&
       JSON.stringify(driveJson("REFRESH_AFTER_JSON")) ===
-        JSON.stringify(["Project status", "refresh: after", "refresh: added"]) &&
+        JSON.stringify(["Project status", "", "refresh: after", "", "refresh: added"]) &&
       JSON.stringify(driveJson("SESSION_REFRESH_BEFORE_JSON")) ===
-        JSON.stringify(["Project status", "session: before"]) &&
+        JSON.stringify(["Project status", "", "session: before"]) &&
       JSON.stringify(driveJson("SESSION_REFRESH_AFTER_JSON")) ===
-        JSON.stringify(["Project status", "session: after"]),
-    "mounted panel refreshed reactively on board file change and on session route change",
+        JSON.stringify(["Project status", "", "session: after"]) &&
+      cleanSpacing(driveJson("REFRESH_AFTER_JSON")),
+    "mounted panel refreshed reactively on board file change and on session route change with project block spacing",
   );
   check(
     "opencode-tui.board.modes",

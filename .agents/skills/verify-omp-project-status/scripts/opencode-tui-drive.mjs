@@ -219,7 +219,11 @@ try {
   seedBoard(boardPath, [
     { id: 1, subject: "verify-tui: pending row", status: "pending" },
     { id: 2, subject: "verify-tui: deleted row", status: "deleted" },
-    { id: 3, subject: "verify-tui: active row\ncontinued", status: "active" },
+    {
+      id: 3,
+      subject: "verify-tui: active row with a longer subject that wraps cleanly\nacross lines",
+      status: "active",
+    },
     { id: 4, subject: "verify-tui: archived row", status: "archived" },
     { id: 5, subject: "verify-tui: blocked row", status: "blocked" },
   ]);
@@ -267,26 +271,92 @@ try {
   const root = renderPanel(host, panelInput(host));
   const wideLines = collectText(root);
   logJson("PANEL_TEXT_JSON", wideLines);
+  logLine("PANEL_RENDER_BEGIN width=42");
+  for (const line of wideLines) logLine(line);
+  logLine("PANEL_RENDER_END");
+  const expectedWide = [
+    "Project status",
+    "",
+    "verify-tui: pending row",
+    "",
+    "verify-tui: active row with a longer",
+    "subject that wraps cleanly across lines",
+    "",
+    "verify-tui: blocked row",
+  ];
   assert(
-    JSON.stringify(wideLines) ===
-      JSON.stringify([
-        "Project status",
-        "verify-tui: pending row",
-        "verify-tui: active row continued",
-        "verify-tui: blocked row",
-      ]),
-    "panel lines did not filter/format rows as expected",
+    JSON.stringify(wideLines) === JSON.stringify(expectedWide),
+    "panel lines did not filter/wrap/space rows as expected",
   );
-  assert(wideLines.every((line) => !line.includes("\n")), "rendered row contains a newline");
+  assert(
+    wideLines.every((line) => !line.includes("\n") && !line.includes("\t")),
+    "rendered row contains raw whitespace control characters",
+  );
+  assert(
+    wideLines.every((line) => line === line.trimEnd()),
+    "rendered panel line has trailing spaces",
+  );
+  assert(
+    wideLines[0] === "Project status" &&
+      wideLines[1] === "" &&
+      wideLines.at(-1) !== "" &&
+      !wideLines.some((line, index) => line === "" && wideLines[index + 1] === ""),
+    "panel heading/list spacing is not exactly one blank separator",
+  );
 
+  // Narrow width re-wraps every block instead of truncating it.
   host.setWidth(12);
   const narrowLines = collectText(root);
   const narrowMax = Math.max(...narrowLines.map((line) => Array.from(line).length));
   logJson("NARROW_TEXT_JSON", narrowLines);
   logLine(`NARROW_MAX=${narrowMax}`);
-  assert(narrowLines.length === wideLines.length, "narrow render lost lines");
+  logLine("NARROW_RENDER_BEGIN width=12");
+  for (const line of narrowLines) logLine(line);
+  logLine("NARROW_RENDER_END");
   assert(narrowMax <= 10, `narrow render exceeded 10-column content width (${narrowMax})`);
-  assert(narrowLines.slice(1).every((line) => line.endsWith("…")), "narrow rows not truncated");
+  assert(
+    narrowLines.every((line) => line === line.trimEnd()),
+    "narrow render left trailing spaces",
+  );
+  assert(
+    narrowLines[0] === "Project s…" &&
+      narrowLines[1] === "" &&
+      narrowLines.at(-1) !== "" &&
+      !narrowLines.some((line, index) => line === "" && narrowLines[index + 1] === ""),
+    "narrow panel heading/list spacing is not exactly one blank separator",
+  );
+  const expectedSubjects = [
+    "verify-tui: pending row",
+    "verify-tui: active row with a longer subject that wraps cleanly across lines",
+    "verify-tui: blocked row",
+  ];
+  const narrowBody = narrowLines.slice(2);
+  assert(
+    narrowBody.filter((line) => line !== "").every((line) => !line.endsWith("…")),
+    "narrow rows were truncated instead of wrapped",
+  );
+  const narrowBlocks = narrowBody.join("\n").split("\n\n");
+  assert(narrowBlocks.length === 3, `expected 3 narrow project blocks, got ${narrowBlocks.length}`);
+  assert(
+    narrowBlocks.every((block, index) => {
+      const lines = block.split("\n");
+      return (
+        lines.length > 0 &&
+        lines.every((line) => line.length > 0) &&
+        block.replace(/\s+/g, "") === expectedSubjects[index].replace(/\s+/g, "")
+      );
+    }),
+    "narrow wrap lost or reordered project content",
+  );
+
+  // Width changes reactively re-expand the panel to its original wrapping.
+  host.setWidth(42);
+  const rewidened = collectText(root);
+  logLine(`REWIDEN_MATCH=${JSON.stringify(rewidened) === JSON.stringify(wideLines)}`);
+  assert(
+    JSON.stringify(rewidened) === JSON.stringify(wideLines),
+    "panel did not re-wrap after widening",
+  );
 
   const otherPanelText = collectText(
     slotFor(host, "session.panel").render({
@@ -309,7 +379,7 @@ try {
   const missingText = collectText(renderPanel(missingHost, panelInput(missingHost)));
   logJson("MISSING_TEXT_JSON", missingText);
   assert(
-    JSON.stringify(missingText) === JSON.stringify(["Project status", "No active rows."]),
+    JSON.stringify(missingText) === JSON.stringify(["Project status", "", "No active rows."]),
     "missing board did not render safe empty view",
   );
 
@@ -328,6 +398,7 @@ try {
     JSON.stringify(malformedText) ===
       JSON.stringify([
         "Project status",
+        "",
         "Project status unavailable",
         "Board file is malformed.",
       ]),
@@ -355,7 +426,7 @@ try {
   logJson("REFRESH_AFTER_JSON", refreshAfter);
   assert(
     JSON.stringify(refreshAfter) ===
-      JSON.stringify(["Project status", "refresh: after", "refresh: added"]),
+      JSON.stringify(["Project status", "", "refresh: after", "", "refresh: added"]),
     "panel did not refresh on board file change",
   );
 
@@ -384,7 +455,8 @@ try {
   const sessionAfter = collectText(sessionRoot);
   logJson("SESSION_REFRESH_AFTER_JSON", sessionAfter);
   assert(
-    JSON.stringify(sessionAfter) === JSON.stringify(["Project status", "session: after"]),
+    JSON.stringify(sessionAfter) ===
+      JSON.stringify(["Project status", "", "session: after"]),
     "panel did not refresh on session route change",
   );
 

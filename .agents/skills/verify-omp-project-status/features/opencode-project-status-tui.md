@@ -71,14 +71,21 @@ installed copy through a fake TUI host in isolated temp HOME/XDG state.
   `deleted`/`archived` (case-insensitive, trimmed) or metadata
   `deleted: true`/`archived: true` are omitted; all other rows (`pending`,
   `active`, `blocked`, custom ongoing statuses) remain in board order.
-- `opencode-tui.render` — header `Project status` plus one text line per
-  visible row using the row `subject`. Subject whitespace/newlines/tabs are
-  collapsed to one line; every line is truncated to panel `width - 2` columns
-  with `…`; width changes are read reactively. Empty/missing/deleted-only
-  boards render `No active rows.`; malformed JSON/schema/rows render
-  `Project status unavailable` + `Board file is malformed.`; invalid config
-  renders `Project status unavailable` + `Board config is invalid.` without
-  throwing.
+- `opencode-tui.render` — header `Project status`, one blank line, then
+  visible rows in board order using the row `subject`, with one blank line
+  between each project block (no leading/trailing blank beyond the heading
+  separator and no trailing spaces on any line). Subject whitespace and
+  embedded newlines/tabs collapse to single spaces; each subject word-wraps at
+  word boundaries to the panel content width (`width - 2` columns padding,
+  minimum sane content width 4 columns), preserving every word with no `…`
+  truncation. Only a single unbreakable token wider than the content width is
+  split into width-sized chunks. Wrapped continuation lines stay in their
+  project block; width changes are read reactively and re-wrap. The heading
+  stays single-line and may truncate with `…` at very narrow widths. Empty,
+  missing, and deleted-only boards render `No active rows.`; malformed
+  JSON/schema/rows render `Project status unavailable` + `Board file is
+  malformed.`; invalid config renders `Project status unavailable` + `Board
+  config is invalid.` Messages and details wrap to width and never throw.
 - `opencode-tui.refresh` — watches the resolved board directory with
   `fs.watch` for create/change/rename/delete (atomic board replacement is a
   rename), with a non-resetting debounce and an unref'd 250 ms poll fallback
@@ -112,7 +119,8 @@ node opencode/install-tui.mjs install --target-home <temp-home>
 ```
 
 Start OpenCode; in a session, the `Project status` panel auto-opens in the
-right pane for the active session and shows one line per ongoing board row.
+right pane for the active session and shows each ongoing board row as a
+word-wrapped block with blank lines between projects.
 Press `<leader>d` (default leader `ctrl+x`) or run **Project status: Toggle
 project status panel** from the command palette to close/reopen it. The board
 is read from the shared path resolution above; point `OMP_PROJECT_STATUS_BOARD`
@@ -142,7 +150,9 @@ then:
    (`opencode-project-status.toggle`, `<leader>d`, palette), no auto-open on
    home, auto-open on session route, toggle close/open, auto-open on session
    route change, pending/active/blocked filtering with deleted/archived
-   exclusion in board order, newline collapse, narrow-width truncation,
+   exclusion in board order, newline/tab collapse, word wrapping with blank
+   project-block separators, long-token fallback, narrow-width re-wrap without
+   content loss, reactive width change back to wide, no trailing spaces,
    non-matching panel name rendering nothing, missing/malformed boards,
    reactive board file refresh (watcher), and session-change refresh (watcher
    disabled), writing board fixtures with the installed `board.js`.
@@ -152,8 +162,8 @@ then:
 
 `checks.mjs opencode-tui` asserts step exits, layout/modes/import rewrite,
 install/idempotence, drive output (registration, auto-open/toggle/route,
-filtered/ordered text, width truncation, empty/malformed, watcher/session
-refresh, board modes), and uninstall cleanup/idempotence.
+filtered/ordered wrapped blocks with blank separators, width re-wrap without
+content loss, empty/malformed, watcher/session refresh, board modes), and uninstall cleanup/idempotence.
 
 ## Gotchas
 

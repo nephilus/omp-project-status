@@ -1,0 +1,4 @@
+WIDE42 ["Project status","","Alpha: first project needs review","","Beta long subject with newline and tab","so wrapping at word boundaries keeps","every word","","Gamma token","SUPERLONGTOKEN0123456789ABCDEFGHIJKLMNOP","QRSTUVWXYZ end","","Delta spaced"]
+NARROW12 ["Project s…","","Alpha:","first","project","needs","review","","Beta long","subject","with","newline","and tab so","wrapping","at word","boundaries","keeps","every word","","Gamma","token","SUPERLONGT","OKEN012345","6789ABCDEF","GHIJKLMNOP","QRSTUVWXYZ","end","","Delta","spaced"]
+ULTRA3 ["Pro…","","Alph","a:","firs","t","proj","ect","need","s","revi","ew","","Beta","long","subj","ect","with","newl","ine","and","tab","so","wrap","ping","at","word","boun","dari","es","keep","s","ever","y","word","","Gamm","a","toke","n","SUPE","RLON","GTOK","EN01","2345","6789","ABCD","EFGH","IJKL","MNOP","QRST","UVWX","YZ","end","","Delt","a","spac","ed"]
+TARGETED_TUI_OK

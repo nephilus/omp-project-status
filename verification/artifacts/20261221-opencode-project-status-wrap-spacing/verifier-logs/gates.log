@@ -1,0 +1,70 @@
+== git diff --check origin/main..HEAD ==
+exit=0
+== strict commit evidence ==
+evidence OK
+exit=0
+== check-repo-ready.sh . --ship ==
+PASS: git repo: <owner-home>/.herdr/worktrees/omp-project-status/fix-opencode-project-status-wrap-spacing
+PASS: .pstack/evidence.yml strict: true
+PASS: enforce/evidence-check.mjs executable
+PASS: .github/workflows/evidence.yml runs evidence-check.mjs
+PASS: .github/pull_request_template.md has mandatory pstack sections
+PASS: verification skill: .agents/skills/verify-omp-project-status/SKILL.md
+PASS: feature map index: .agents/skills/verify-omp-project-status/features/README.md
+PASS: feature map has at least one feature file
+PASS: verification skill has helper files
+PASS: SKILL.md has Launch section
+PASS: SKILL.md has Doctor section
+PASS: SKILL.md has Drive section
+PASS: SKILL.md has Evidence section
+PASS: SKILL.md has Cleanup section
+PASS: SKILL.md has Helpers section
+PASS: ship branch: fix/opencode-project-status-wrap-spacing
+PASS: no uncommitted tracked changes
+PASS: commits ahead of origin/main: 2
+PASS: strict commit evidence resolves for origin/main..HEAD
+PASS: committed verification artifacts exist under verification/artifacts/
+READY: . (ship mode)
+exit=0
+== visual proof PNG validity ==
+{"path":"verification/artifacts/20261221-opencode-project-status-wrap-spacing/visual-proof/verify-drive.png","bytes":1375365,"magic":"89504e470d0a1a0a","dims":[1216,10972],"validPng":true}
+exit=0
+== visual proof index ==
+# Visual proof - 20261221-opencode-project-status-wrap-spacing
+
+- `verify-drive.png` - rendered terminal proof of the real verification outputs.
+
+  - Capture command: `<owner-home>/.agents/pstack/enforce/capture-proof terminal --input <owner-home>/.herdr/worktrees/omp-project-status/fix-opencode-project-status-wrap-spacing/verification/artifacts/20261221-opencode-project-status-wrap-spacing/verify/summary.txt --out <owner-home>/.herdr/worktrees/omp-project-status/fix-opencode-project-status-wrap-spacing/verification/artifacts/20261221-opencode-project-status-wrap-spacing/visual-proof/verify-drive.png --title "omp-project-status verification (20261221-opencode-project-status-wrap-spacing)" --max-lines 500 --width 1180 --font-size 11`
+  - Captured at: 2026-12-21T04:43:02Z
+  - Source text: `verify/summary.txt`, assembled from the actual logs in `verify/` (omp print-mode extension tool calls, canonical board JSON, RPC `/project-status` output, migration CLI output including `--exclude-deleted`, isolated Chief profile staging/launcher checks, real omp profile extension discovery in temp HOME, the installed OpenCode board plugin exercised through a fake OpenCode V2 host in temp HOME including real-shaped `chief.json` ended/nextTask gating, and the installed OpenCode TUI project-status panel plugin driven through a fake TUI host covering slot/keymap registration, auto-open/toggle, pending/deleted filtering, word-wrapped project blocks with blank separators, reactive width re-wrap without content loss, missing/malformed boards, reactive file/session refresh, and install/uninstall idempotence).
+  - Limits: headless print/RPC/CLI/fake-host outputs rendered to a terminal-style PNG with at most 500 wrapped lines; not an interactive TUI screenshot or a live OpenCode TUI session. Host Pi resume, real HOME apply, and Moshi launch wiring were not run. The isolated real OpenCode runtime attempt hit the sandbox localhost bind denial recorded in `verify/opencode-real-runtime-server.log`; live OpenCode server/TUI runtime loading of the panel plugin remains NOT VERIFIED.
+== pr-body-draft sections ==
+3:## Finish condition
+7:## Why
+11:## What changed
+19:## Scope
+23:## Tradeoffs
+29:## Blast Radius
+33:## Verification
+43:## Visual proof
+47:## Independent verifier
+52:## Deferrals
+56:## Layer
+== pr-body-draft visual item ==
+45:- visual: `verification/artifacts/20261221-opencode-project-status-wrap-spacing/visual-proof/verify-drive.png` — rendered terminal proof including the wrapped multi-line project blocks with blank lines between projects from the installed fake-host drive; limits: headless/fake-host output, not a live OpenCode TUI screenshot (live TUI capture is NOT VERIFIED in this sandbox and is an owner/Chief post-install step)
+== pr-body-draft pr gate (exits 1 only on pending verifier placeholder before builder/owner update) ==
+FAIL: verifier verdict is not pass: pending
+exit=1
+== builder wrapped example through actual plugin line composition ==
+contentWidth(42)=40
+["Project status","","Portstamp: idle; main 34c42bc; PR #16","merged; verifier PASS;"]
+exit=0
+== source/server files unchanged vs origin/main ==
+exit=0
+== personal path scan in src/bin/opencode ==
+none
+exit=0
+== builder vs verifier counts ==
+builder assertions PASS=180 FAIL=0 steps=56
+verifier assertions PASS=180 FAIL=0 steps=56
+verifier npm test=ℹ tests 44 ℹ pass 44 ℹ fail 0 

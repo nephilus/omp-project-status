@@ -1,0 +1,5 @@
+absent /tmp/verify-omp-project-status-20261221-opencode-project-status-wrap-spacing/opencode-tui/config/opencode/plugins/opencode-project-status/board.js
+absent /tmp/verify-omp-project-status-20261221-opencode-project-status-wrap-spacing/opencode-tui/config/opencode/plugins/opencode-project-status/status.js
+absent /tmp/verify-omp-project-status-20261221-opencode-project-status-wrap-spacing/opencode-tui/config/opencode/plugins/opencode-project-status/runtime.js
+absent /tmp/verify-omp-project-status-20261221-opencode-project-status-wrap-spacing/opencode-tui/config/opencode/plugins/opencode-project-status/tui.js
+config_dir=/tmp/verify-omp-project-status-20261221-opencode-project-status-wrap-spacing/opencode-tui/config/opencode
