@@ -1,0 +1,21 @@
+== evidence-check pr root pr-body-draft.md ==
+FAIL: verifier verdict is not pass: pending
+pr_check_root_exit=1
+== evidence-check pr artifact pr-body-draft.md ==
+FAIL: verifier verdict is not pass: pending
+pr_check_artifact_exit=1
+== mandatory headings and visual item ==
+-- pr-body-draft.md --
+heading Finish condition present
+heading Verification present
+heading Visual proof present
+heading Independent verifier present
+heading Deferrals present
+- visual: `verification/artifacts/20261221-opencode-project-panel-styling/visual-proof/verify-drive.png` — rendered terminal proof of styled header/divider/glyphs/names/muted detail/hanging indent/blank spacing plus verify logs; capture 2026-12-21 via `capture-proof terminal`; limits: fake-host/headless, live TUI screenshot NOT VERIFIED (owner/Chief post-install step)
+-- verification/artifacts/20261221-opencode-project-panel-styling/pr-body-draft.md --
+heading Finish condition present
+heading Verification present
+heading Visual proof present
+heading Independent verifier present
+heading Deferrals present
+- visual: `verification/artifacts/20261221-opencode-project-panel-styling/visual-proof/verify-drive.png` — rendered terminal proof of styled header/divider/glyphs/names/muted detail/hanging indent/blank spacing plus verify logs; capture 2026-12-21 via `capture-proof terminal`; limits: fake-host/headless, live TUI screenshot NOT VERIFIED (owner/Chief post-install step)
