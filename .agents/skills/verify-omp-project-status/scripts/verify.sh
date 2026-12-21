@@ -117,6 +117,7 @@ doctor_checks() {
     examples/board.example.json \
     examples/pi-todo-session.example.jsonl \
     examples/pi-todo-session-deleted.example.jsonl \
+    examples/chief-state-regression.example.json \
     pilot/stage-chief-profile.mjs \
     pilot/omp-chief \
     pilot/AGENTS.omp-chief.overlay.md \
@@ -279,6 +280,9 @@ drive_opencode() {
   local board="$oc/state/board.json"
   local moshi="$oc/moshi"
   local session="verify-opencode-session"
+  local real_chief="01a29492-e8f0-71d3-b2b8-af8125800b26"
+  local shadow_session="ses_d694fc52cffesvImA5F7sV5KnX"
+  local nexttask_session="ses_nexttask_0000000000000000001"
   local opencode_dir="$config/opencode"
   local plugin="$opencode_dir/plugins/omp-project-status.js"
   local opencode_bin="$(command -v opencode || true)"
@@ -362,6 +366,17 @@ drive_opencode() {
   run_opencode_tool "opencode-gate-missing" '{"action":"upsert","subject":"gate: missing"}' "$oc/gate-missing-board.json" "$oc/moshi-missing"
   run_opencode_tool "opencode-gate-mismatch" '{"action":"upsert","subject":"gate: mismatch"}' "$oc/gate-mismatch-board.json" "$oc/moshi-mismatch"
   run_opencode_command "opencode-gate-mismatch-command" "--ui-notify" "$oc/command-board.json" "$oc/moshi-mismatch"
+
+  mkdir -p "$oc/moshi-real"
+  cp "$ROOT/examples/chief-state-regression.example.json" "$oc/moshi-real/chief.json"
+  cp "$oc/command-board.json" "$oc/real-ended-board.json"
+  cp "$oc/real-ended-board.json" "$oc/real-ended-board-before.json"
+  run_opencode_tool "opencode-gate-real-ended-list" '{"action":"list"}' "$oc/real-ended-board.json" "$oc/moshi-real" "$shadow_session"
+  run_opencode_tool "opencode-gate-real-ended-upsert" '{"action":"upsert","subject":"gate: ended shadow"}' "$oc/real-ended-board.json" "$oc/moshi-real" "$shadow_session"
+  run_opencode_tool "opencode-gate-real-ended-delete" '{"action":"delete","id":1}' "$oc/real-ended-board.json" "$oc/moshi-real" "$shadow_session"
+  run_opencode_command "opencode-gate-real-ended-command" "--ui-notify" "$oc/real-ended-board.json" "$oc/moshi-real" "$shadow_session"
+  run_opencode_tool "opencode-gate-real-nexttask-list" '{"action":"list"}' "$oc/real-ended-board.json" "$oc/moshi-real" "$nexttask_session"
+  run_opencode_tool "opencode-gate-real-chief-list" '{"action":"list"}' "$oc/real-ended-board.json" "$oc/moshi-real" "$real_chief"
 
   if [ -n "$opencode_bin" ]; then
     mkdir -p "$oc/runtime-project"
@@ -574,6 +589,13 @@ write_summary() {
     printf '\n== OpenCode gating (missing/mismatched chief.json) ==\n'
     cat "$LOG_DIR/opencode-gate-missing.log" 2>/dev/null || true
     cat "$LOG_DIR/opencode-gate-mismatch.log" 2>/dev/null || true
+    printf '\n== OpenCode gating regression (real-shaped chief.json: ended/nextTask ids denied, live Chief allowed) ==\n'
+    cat "$LOG_DIR/opencode-gate-real-ended-list.log" 2>/dev/null || true
+    cat "$LOG_DIR/opencode-gate-real-ended-upsert.log" 2>/dev/null || true
+    cat "$LOG_DIR/opencode-gate-real-ended-delete.log" 2>/dev/null || true
+    cat "$LOG_DIR/opencode-gate-real-ended-command.log" 2>/dev/null || true
+    cat "$LOG_DIR/opencode-gate-real-nexttask-list.log" 2>/dev/null || true
+    cat "$LOG_DIR/opencode-gate-real-chief-list.log" 2>/dev/null || true
     printf '\n== OpenCode uninstall ==\n'
     cat "$LOG_DIR/opencode-uninstall.log" 2>/dev/null || true
     printf '\n== real OpenCode isolated runtime attempt ==\n'
@@ -601,7 +623,7 @@ drive_visual() {
       --input "$LOG_DIR/summary.txt" \
       --out "$VISUAL_DIR/verify-drive.png" \
       --title "omp-project-status verification ($VERIFY_RUN_ID)" \
-      --max-lines 430 \
+      --max-lines 500 \
       --width 1180 \
       --font-size 11 || true
 
@@ -610,10 +632,10 @@ drive_visual() {
 
 - \`verify-drive.png\` - rendered terminal proof of the real verification outputs.
 
-  - Capture command: \`$CAPTURE_PROOF terminal --input $LOG_DIR/summary.txt --out $VISUAL_DIR/verify-drive.png --title "omp-project-status verification ($VERIFY_RUN_ID)" --max-lines 430 --width 1180 --font-size 11\`
+  - Capture command: \`$CAPTURE_PROOF terminal --input $LOG_DIR/summary.txt --out $VISUAL_DIR/verify-drive.png --title "omp-project-status verification ($VERIFY_RUN_ID)" --max-lines 500 --width 1180 --font-size 11\`
   - Captured at: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-  - Source text: \`verify/summary.txt\`, assembled from the actual logs in \`verify/\` (omp print-mode extension tool calls, canonical board JSON, RPC \`/project-status\` output, migration CLI output including \`--exclude-deleted\`, isolated Chief profile staging/launcher checks, real omp profile extension discovery in temp HOME, and the installed OpenCode board plugin exercised through a fake OpenCode V2 host in temp HOME).
-  - Limits: headless print/RPC/CLI/fake-host outputs rendered to a terminal-style PNG; not an interactive TUI screenshot. Host Pi resume, real HOME apply, and Moshi launch wiring were not run. The isolated real OpenCode runtime attempt hit the sandbox localhost bind denial recorded in \`verify/opencode-real-runtime-server.log\`; live OpenCode server loading remains NOT VERIFIED.
+  - Source text: \`verify/summary.txt\`, assembled from the actual logs in \`verify/\` (omp print-mode extension tool calls, canonical board JSON, RPC \`/project-status\` output, migration CLI output including \`--exclude-deleted\`, isolated Chief profile staging/launcher checks, real omp profile extension discovery in temp HOME, and the installed OpenCode board plugin exercised through a fake OpenCode V2 host in temp HOME including real-shaped \`chief.json\` ended/nextTask gating).
+  - Limits: headless print/RPC/CLI/fake-host outputs rendered to a terminal-style PNG with at most 500 wrapped lines; not an interactive TUI screenshot. Host Pi resume, real HOME apply, and Moshi launch wiring were not run. The isolated real OpenCode runtime attempt hit the sandbox localhost bind denial recorded in \`verify/opencode-real-runtime-server.log\`; live OpenCode server loading remains NOT VERIFIED.
 EOF
   sed -i "s|${HOME}|<owner-home>|g" "$VISUAL_DIR/index.md"
 

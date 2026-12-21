@@ -82,13 +82,16 @@ plugin installed under the global config directory is loaded for every OpenCode
 session (including workers/subagents). The adapter therefore gates the tool and
 command to the current Chief session: it reads
 `$MOSHI_STATE_DIR/chief.json` or `~/.local/state/moshi/chief.json` read-only and
-compares the session id found in fields such as `sessionId`/`sessionID`/`session`
-(including nested session fields) against the OpenCode `context.sessionID` (or
-command invocation `sessionID`). Missing, malformed, or mismatched `chief.json`
-and a missing session id are a silent no-op: the tool returns `{ content: "" }`,
-the command returns `""` with no notify/stdout, nothing is written, and
-`chief.json` is never modified. Tests cover matching, missing, and mismatched
-`chief.json`.
+compares the session id in explicit live Chief fields (`chief.sessionId`,
+`chief.sessionID`, `chief.session_id`, `chief.session`, or top-level fallbacks
+`chiefSessionId`/`chiefSessionID`/`sessionId`/`sessionID`/`session_id`/`session`)
+against the OpenCode `context.sessionID` (or command invocation `sessionID`).
+Session ids stored under `ended[]`, `nextTask`, or arbitrary task records never
+authorize a session. Missing, malformed, or mismatched `chief.json` and a
+missing session id are a silent no-op: the tool returns `{ content: "" }`, the
+command returns `""` with no notify/stdout, nothing is written, and `chief.json`
+is never modified. Tests cover matching, missing, mismatched, and real-shaped
+`chief.json` with ended/nextTask session ids.
 
 ### Installation layout
 

@@ -523,6 +523,17 @@ function checkOpencode() {
   const gateMissingLog = readText(join(logDir, "opencode-gate-missing.log"));
   const gateMismatchLog = readText(join(logDir, "opencode-gate-mismatch.log"));
   const gateMismatchCommandLog = readText(join(logDir, "opencode-gate-mismatch-command.log"));
+  const gateRealEndedListLog = readText(join(logDir, "opencode-gate-real-ended-list.log"));
+  const gateRealEndedUpsertLog = readText(join(logDir, "opencode-gate-real-ended-upsert.log"));
+  const gateRealEndedDeleteLog = readText(join(logDir, "opencode-gate-real-ended-delete.log"));
+  const gateRealEndedCommandLog = readText(join(logDir, "opencode-gate-real-ended-command.log"));
+  const gateRealNexttaskLog = readText(join(logDir, "opencode-gate-real-nexttask-list.log"));
+  const gateRealChiefLog = readText(join(logDir, "opencode-gate-real-chief-list.log"));
+  const realEndedBefore = readText(join(oc, "real-ended-board-before.json"));
+  const realEndedAfter = readText(join(oc, "real-ended-board.json"));
+  const realChiefFixturePath = join(root, "examples", "chief-state-regression.example.json");
+  const realChiefFixtureText = readText(realChiefFixturePath);
+  const realChiefFixture = readJson(realChiefFixturePath);
   const uninstallLog = readText(join(logDir, "opencode-uninstall.log"));
   const uninstallIdemLog = readText(join(logDir, "opencode-uninstall-idempotent.log"));
   const commandBoardPath = join(oc, "command-board.json");
@@ -548,6 +559,12 @@ function checkOpencode() {
     "opencode-gate-missing",
     "opencode-gate-mismatch",
     "opencode-gate-mismatch-command",
+    "opencode-gate-real-ended-list",
+    "opencode-gate-real-ended-upsert",
+    "opencode-gate-real-ended-delete",
+    "opencode-gate-real-ended-command",
+    "opencode-gate-real-nexttask-list",
+    "opencode-gate-real-chief-list",
     "opencode-uninstall",
     "opencode-uninstall-idempotent",
   ]) {
@@ -747,6 +764,62 @@ function checkOpencode() {
       !gateMismatchCommandLog.includes("Project status board") &&
       gateMismatchCommandLog.trimEnd().endsWith("COMMAND_RETURNED:"),
     "mismatched chief.json command silently no-ops without notify",
+  );
+  check(
+    "opencode.gating.real-fixture",
+    realChiefFixture &&
+      realChiefFixture.chief &&
+      realChiefFixture.chief.sessionId === "01a29492-e8f0-71d3-b2b8-af8125800b26" &&
+      Array.isArray(realChiefFixture.ended) &&
+      realChiefFixture.ended.some(
+        (entry) => entry.sessionId === "ses_d694fc52cffesvImA5F7sV5KnX",
+      ) &&
+      realChiefFixture.nextTask &&
+      realChiefFixture.nextTask.session &&
+      realChiefFixture.nextTask.session.sessionId ===
+        "ses_nexttask_0000000000000000001",
+    "real-shaped fixture has live chief.sessionId plus ended/nextTask session ids",
+  );
+  check(
+    "opencode.gating.real-ended-list",
+    /RESULT_CONTENT:\n\nRESULT_DETAILS:\nnull/.test(gateRealEndedListLog),
+    "shadow session id from ended[] silently no-ops on list",
+  );
+  check(
+    "opencode.gating.real-ended-upsert",
+    /RESULT_CONTENT:\n\nRESULT_DETAILS:\nnull/.test(gateRealEndedUpsertLog),
+    "shadow session id from ended[] silently no-ops on upsert",
+  );
+  check(
+    "opencode.gating.real-ended-delete",
+    /RESULT_CONTENT:\n\nRESULT_DETAILS:\nnull/.test(gateRealEndedDeleteLog),
+    "shadow session id from ended[] silently no-ops on delete",
+  );
+  check(
+    "opencode.gating.real-ended-command",
+    !/NOTIFY level=/.test(gateRealEndedCommandLog) &&
+      !gateRealEndedCommandLog.includes("Project status board") &&
+      gateRealEndedCommandLog.trimEnd().endsWith("COMMAND_RETURNED:"),
+    "shadow session id from ended[] command silently no-ops without notify",
+  );
+  check(
+    "opencode.gating.real-nexttask",
+    /RESULT_CONTENT:\n\nRESULT_DETAILS:\nnull/.test(gateRealNexttaskLog),
+    "nextTask session id silently no-ops on list",
+  );
+  check(
+    "opencode.gating.real-ended.no-write",
+    realEndedBefore.length > 0 &&
+      realEndedAfter === realEndedBefore &&
+      readText(join(oc, "moshi-real", "chief.json")) === realChiefFixtureText,
+    "real-shaped chief.json stayed read-only and denied calls left seeded board unchanged",
+  );
+  check(
+    "opencode.gating.real-chief",
+    /Project status board \(2 rows\)/.test(gateRealChiefLog) &&
+      gateRealChiefLog.includes("#1 [pending] example: current state") &&
+      gateRealChiefLog.includes("#2 [pending] other: queued"),
+    "live chief.sessionId from real-shaped chief.json still authorizes tool",
   );
   if (runtimeStepExit === undefined) {
     check(

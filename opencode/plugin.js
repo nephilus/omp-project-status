@@ -52,21 +52,8 @@ export function readChiefSessionIds(env = process.env) {
       add(raw.chief[key]);
     }
   }
-
-  const visit = (value, keyHint) => {
-    if (typeof value === "string") {
-      if (/session/i.test(keyHint)) add(value);
-      return;
-    }
-    if (Array.isArray(value)) {
-      for (const item of value) visit(item, keyHint);
-      return;
-    }
-    if (value && typeof value === "object") {
-      for (const [key, nested] of Object.entries(value)) visit(nested, key);
-    }
-  };
-  visit(raw, "");
+  // Only explicit live Chief fields authorize access. Session ids recorded in
+  // ended[], nextTask, or task records belong to past or worker sessions.
   return [...new Set(ids)];
 }
 
