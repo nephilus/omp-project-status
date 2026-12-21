@@ -5,7 +5,8 @@ A small omp extension, OpenCode V2 board plugin, and migration CLI for a static,
 - No daemon, no server, no shared-state service: one readable JSON file on disk.
 - Agent tool `project_status` (`list`, `upsert`, `delete`) with readable row output.
 - TUI command `/project-status` for viewing the board.
-- OpenCode V2 plugin (`opencode/plugin.js`) for the same board file, with explicit install/uninstall (`opencode/install.mjs`).
+- OpenCode V2 server plugin (`opencode/plugin.js`) for the same board file, with explicit install/uninstall (`opencode/install.mjs`).
+- OpenCode V2 TUI panel plugin (`opencode/tui/`) showing ongoing board rows in the session right pane, with a separate install/uninstall path (`opencode/install-tui.mjs`).
 - Pi `rpiv-todo` migration helpers: export the latest snapshot from a Pi session JSONL to board JSON (lossless by default, or `--exclude-deleted` to drop tombstones), and restore board JSON back to a Pi-loadable session snapshot.
 - omp Chief pilot swap/rollback package (`pilot/` scripts and [docs/chief-pilot.md](docs/chief-pilot.md)).
 - MIT licensed, dependency-free Node.js (>= 22).
@@ -123,6 +124,63 @@ server loading of the installed plugin is an owner host step and is NOT
 VERIFIED in this repo's sandbox; the installed file is imported and exercised
 by an isolated fake OpenCode V2 host drive.
 
+### OpenCode TUI panel plugin (`opencode-project-status`)
+
+`opencode/tui/{plugin.js,status.js,runtime.js}` is a separate read-only OpenCode
+V2 **TUI** plugin, installed into its own directory by
+`opencode/install-tui.mjs` (it never touches the server plugin files above):
+
+```sh
+node opencode/install-tui.mjs install --target-home <dir>
+node opencode/install-tui.mjs uninstall --target-home <dir>
+# or: node opencode/install-tui.mjs install --config-dir <opencode-config-dir>
+```
+
+Installed layout under `<config>/plugins/opencode-project-status/`:
+`tui.js` (default export `{ id: "opencode-project-status", setup(ctx) }`),
+`status.js`, `runtime.js`, and a copy of canonical `board.js`. OpenCode's TUI
+loader discovers plugin directories under `plugins/` and resolves `./tui`;
+install/uninstall is explicit-target only, atomic `0600` files in `0700` dirs,
+idempotent, refuses foreign/modified files, and removes only its own files and
+empty dirs.
+
+Placement and visible behavior:
+
+- **Preferred `session.panel`** contribution named
+  `opencode-project-status.board`. An `app` slot effect tracks
+  `ctx.ui.router.current()` and calls `ctx.ui.panel.open(...)` on session
+  routes, so the panel auto-opens when entering a session route and reopens for
+  session changes/restarts while active. OpenCode v2.5.1 panel selection is
+  client-local in memory (no disk persistence API); manually closing the panel
+  leaves it closed on that route until the next session route change or
+  toggle. The host owns sizing/focus/fullscreen; narrow terminals keep the
+  panel fullscreen.
+- **Toggle command/keybinding** — global keymap layer command
+  `opencode-project-status.toggle` (palette: **Toggle project status panel**),
+  bound to `<leader>d` (unused by host defaults; default leader `ctrl+x`).
+  Non-session routes show an info toast instead of opening.
+- **Alternative not chosen** — `sidebar.content` is only visible when the
+  host's built-in sidebar is shown (fixed 42 columns; in default auto mode the
+  host requires a terminal wider than 120 columns and a root session; toggled
+  by host `session.sidebar.toggle`/`<leader>b`). The plugin uses the preferred
+  panel auto-open and documents this instead of claiming always-visible
+  sidebar content; an active panel takes precedence over the sidebar.
+- **Content** — one line per visible row in board order using `subject`:
+  excludes status `deleted`/`archived` (and metadata flags), keeps
+  pending/active/blocked/custom rows; collapses whitespace/newlines; truncates
+  each line to panel width minus padding with `…`. Missing/empty/deleted-only
+  boards show `No active rows.`; malformed/invalid boards show
+  `Project status unavailable` safely without throwing.
+- **Refresh** — watches the resolved board directory for
+  create/change/rename/delete with a debounced refresh plus unref'd poll
+  fallback for missing parents; also re-reads on reactive `panel.sessionID`
+  changes. Board path resolution is the shared order above; no writes, no
+  hardcoded paths, and no change to the server plugin's Chief-session gating.
+
+Real OpenCode TUI loading/rendering is an owner host step and is NOT VERIFIED
+in the sandbox; the installed TUI plugin is exercised through a fake TUI host
+in `.agents/skills/verify-omp-project-status/features/opencode-project-status-tui.md`.
+
 ### Board path and config sample
 
 The OpenCode adapter shares the board path resolution above
@@ -213,7 +271,7 @@ npm test
 VERIFY_RUN_ID=<run-id> bash .agents/skills/verify-omp-project-status/scripts/verify.sh all
 ```
 
-The verification skill drives the real extension inside an isolated `HOME`/`OMP_PROFILE` omp process (offline mock model provider for a real `project_status` tool call, plus RPC mode for `/project-status`), runs the migration round-trip and `--exclude-deleted` on synthetic fixtures, stages the Chief profile/launcher in isolated temp HOME (including real omp profile extension discovery), installs the OpenCode adapter into temp `HOME`/`XDG_*` and drives the installed plugin through a fake OpenCode V2 host (`drive opencode`), and captures a rendered terminal proof under `verification/artifacts/<run-id>/`.
+The verification skill drives the real extension inside an isolated `HOME`/`OMP_PROFILE` omp process (offline mock model provider for a real `project_status` tool call, plus RPC mode for `/project-status`), runs the migration round-trip and `--exclude-deleted` on synthetic fixtures, stages the Chief profile/launcher in isolated temp HOME (including real omp profile extension discovery), installs the OpenCode server adapter into temp `HOME`/`XDG_*` and drives the installed plugin through a fake OpenCode V2 host (`drive opencode`), installs the separate TUI panel plugin into its own config plugin directory and drives it through a fake TUI host (`drive opencode-tui`), and captures a rendered terminal proof under `verification/artifacts/<run-id>/`.
 
 ## License
 

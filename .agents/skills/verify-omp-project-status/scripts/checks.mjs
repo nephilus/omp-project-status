@@ -10,7 +10,7 @@ import { basename, dirname, join } from "node:path";
 
 const [mode, scratch, logDir, root] = process.argv.slice(2);
 if (!mode || !scratch || !logDir || !root) {
-  process.stderr.write("usage: checks.mjs <tool|command|migration|pilot|opencode|visual-proof> <scratch> <logDir> <root>\n");
+  process.stderr.write("usage: checks.mjs <tool|command|migration|pilot|opencode|opencode-tui|visual-proof> <scratch> <logDir> <root>\n");
   process.exit(2);
 }
 
@@ -863,6 +863,176 @@ function checkOpencode() {
   );
 }
 
+function checkOpencodeTui() {
+  const oc = join(scratch, "opencode-tui");
+  const opencodeDir = join(oc, "config", "opencode");
+  const pluginDir = join(opencodeDir, "plugins", "opencode-project-status");
+  const boardPath = join(oc, "tui-state", "board.json");
+  const installLog = readText(join(logDir, "opencode-tui-install.log"));
+  const installIdemLog = readText(join(logDir, "opencode-tui-install-idempotent.log"));
+  const installedModes = readText(join(logDir, "opencode-tui-installed-modes.txt"));
+  const installedStatus = readText(join(logDir, "opencode-tui-installed-status.js"));
+  const driveLog = readText(join(logDir, "opencode-tui-drive.log"));
+  const uninstallLog = readText(join(logDir, "opencode-tui-uninstall.log"));
+  const uninstallIdemLog = readText(join(logDir, "opencode-tui-uninstall-idempotent.log"));
+  const installedFiles = readText(join(logDir, "opencode-tui-installed-files.txt"));
+  const names = ["board.js", "runtime.js", "status.js", "tui.js"];
+
+  for (const name of [
+    "opencode-tui-install",
+    "opencode-tui-install-idempotent",
+    "opencode-tui-drive",
+    "opencode-tui-uninstall",
+    "opencode-tui-uninstall-idempotent",
+  ]) {
+    check(`opencode-tui.step.${name}`, stepExit(name) === 0, `expected exit 0, got ${stepExit(name)}`);
+  }
+
+  check(
+    "opencode-tui.install.layout",
+    names.every(
+      (name) =>
+        new RegExp(`created .*plugins/opencode-project-status/${name.replace(".", "\\.")}`).test(
+          installLog,
+        ) &&
+        new RegExp(`^600 ${name.replace(".", "\\.")}$`, "m").test(installedModes) &&
+        installedFiles.includes(`./plugins/opencode-project-status/${name}`),
+    ) &&
+      /^700 \.$/m.test(installedModes) &&
+      /from "\.\/board\.js";/.test(installedStatus) &&
+      !/\.\.\/\.\.\/src\/board\.js/.test(installedStatus) &&
+      installedFiles.includes("./plugins/omp-project-status.js") &&
+      installedFiles.includes("./plugins/someone-else/tui.js") &&
+      installedFiles.includes("./lib/omp-project-status/board.js"),
+    "install created only the opencode-project-status TUI directory/files with 0600 files in 0700 dir and rewritten helper import; server/unrelated files remain",
+  );
+  check(
+    "opencode-tui.install.idempotent",
+    names.every((name) =>
+      new RegExp(`unchanged .*plugins/opencode-project-status/${name.replace(".", "\\.")}`).test(
+        installIdemLog,
+      ),
+    ),
+    "second TUI install run reported unchanged files",
+  );
+
+  const driveJson = (key) => {
+    const match = new RegExp(`^${key}=(.*)$`, "m").exec(driveLog);
+    if (!match) return null;
+    try {
+      return JSON.parse(match[1]);
+    } catch {
+      return null;
+    }
+  };
+
+  check(
+    "opencode-tui.plugin.registration",
+    /PLUGIN_ID opencode-project-status/.test(driveLog) &&
+      /SLOTS append=app,append=session\.panel/.test(driveLog) &&
+      /KEYMAP mode=global command=opencode-project-status\.toggle bind=<leader>d palette=true/.test(
+        driveLog,
+      ) &&
+      /DRIVE_OK/.test(driveLog),
+    "installed TUI plugin registered session.panel/app slots and toggle keymap command through fake TUI host",
+  );
+  check(
+    "opencode-tui.panel.auto-open.toggle.route",
+    /^AUTO_OPEN_HOME=undefined$/m.test(driveLog) &&
+      /^PANEL_OPEN name=opencode-project-status\.board session=verify-session-1$/m.test(driveLog) &&
+      /^TOGGLE_CLOSE=closed$/m.test(driveLog) &&
+      /^TOGGLE_OPEN=open$/m.test(driveLog) &&
+      /^ROUTE_PANEL_SESSION=verify-session-2$/m.test(driveLog),
+    "panel did not auto-open on home, auto-opened on session route, toggled close/open, and reopened on route change",
+  );
+  const panelText = driveJson("PANEL_TEXT_JSON");
+  check(
+    "opencode-tui.panel.render",
+    JSON.stringify(panelText) ===
+      JSON.stringify([
+        "Project status",
+        "verify-tui: pending row",
+        "verify-tui: active row continued",
+        "verify-tui: blocked row",
+      ]),
+    "panel rendered one line per visible row in board order, collapsing newlines and excluding deleted/archived rows",
+  );
+  const narrowText = driveJson("NARROW_TEXT_JSON");
+  const narrowMatch = /^NARROW_MAX=(\d+)$/m.exec(driveLog);
+  check(
+    "opencode-tui.panel.width",
+    Array.isArray(narrowText) &&
+      narrowText.length === 4 &&
+      narrowText.every((line) => Array.from(line).length <= 10) &&
+      narrowText.slice(1).every((line) => line.endsWith("…")) &&
+      narrowMatch &&
+      Number(narrowMatch[1]) <= 10 &&
+      JSON.stringify(driveJson("OTHER_PANEL_TEXT_JSON")) === "[]",
+    "narrow pane width truncated every line to content width and another plugin's panel rendered nothing",
+  );
+  check(
+    "opencode-tui.panel.empty.malformed",
+    JSON.stringify(driveJson("MISSING_TEXT_JSON")) ===
+      JSON.stringify(["Project status", "No active rows."]) &&
+      JSON.stringify(driveJson("MALFORMED_TEXT_JSON")) ===
+        JSON.stringify([
+          "Project status",
+          "Project status unavailable",
+          "Board file is malformed.",
+        ]),
+    "missing board showed empty view and malformed board showed safe unavailable view",
+  );
+  check(
+    "opencode-tui.panel.refresh",
+    JSON.stringify(driveJson("REFRESH_BEFORE_JSON")) ===
+      JSON.stringify(["Project status", "refresh: before"]) &&
+      JSON.stringify(driveJson("REFRESH_AFTER_JSON")) ===
+        JSON.stringify(["Project status", "refresh: after", "refresh: added"]) &&
+      JSON.stringify(driveJson("SESSION_REFRESH_BEFORE_JSON")) ===
+        JSON.stringify(["Project status", "session: before"]) &&
+      JSON.stringify(driveJson("SESSION_REFRESH_AFTER_JSON")) ===
+        JSON.stringify(["Project status", "session: after"]),
+    "mounted panel refreshed reactively on board file change and on session route change",
+  );
+  check(
+    "opencode-tui.board.modes",
+    existsSync(boardPath) &&
+      modeOf(boardPath) === 0o600 &&
+      modeOf(dirname(boardPath)) === 0o700 &&
+      readText(join(oc, "tui-state", "malformed-board.json")) === "{bad",
+    "canonical board writes kept 0600 file in 0700 parent; malformed fixture stayed unchanged",
+  );
+  check(
+    "opencode-tui.uninstall.clean",
+    names.every(
+      (name) =>
+        new RegExp(`removed .*plugins/opencode-project-status/${name.replace(".", "\\.")}`).test(
+          uninstallLog,
+        ) && !existsSync(join(pluginDir, name)),
+    ) &&
+      !existsSync(pluginDir) &&
+      readText(join(opencodeDir, "plugins", "omp-project-status.js")) === "// server plugin sentinel\n" &&
+      readText(join(opencodeDir, "lib", "omp-project-status", "board.js")) ===
+        "// server helper sentinel\n" &&
+      readText(join(opencodeDir, "plugins", "someone-else", "tui.js")) ===
+        "// unrelated tui plugin\n" &&
+      readText(join(oc, "home", ".pi", "agent", "extensions", "sentinel.js")) ===
+        "pi sentinel\n" &&
+      readText(join(oc, "home", ".omp", "profiles", "chief", "agent", "extensions", "sentinel.js")) ===
+        "omp sentinel\n",
+    "uninstall removed only its own TUI files/dir and left server plugin/helper, unrelated TUI plugin, and Pi/omp sentinels untouched",
+  );
+  check(
+    "opencode-tui.uninstall.idempotent",
+    names.every((name) =>
+      new RegExp(`absent .*plugins/opencode-project-status/${name.replace(".", "\\.")}`).test(
+        uninstallIdemLog,
+      ),
+    ),
+    "second TUI uninstall run reported absent files",
+  );
+}
+
 function checkVisual() {
   const visualDir = join(root, "verification", "artifacts", process.env.VERIFY_RUN_ID || basename(dirname(logDir)), "visual-proof");
   const pngPath = join(visualDir, "verify-drive.png");
@@ -886,6 +1056,7 @@ else if (mode === "command") checkCommand();
 else if (mode === "migration") checkMigration();
 else if (mode === "pilot") checkPilot();
 else if (mode === "opencode") checkOpencode();
+else if (mode === "opencode-tui") checkOpencodeTui();
 else if (mode === "visual-proof") checkVisual();
 else {
   process.stderr.write(`checks.mjs: unknown mode ${mode}\n`);

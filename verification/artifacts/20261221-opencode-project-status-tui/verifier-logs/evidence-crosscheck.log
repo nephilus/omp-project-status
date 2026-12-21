@@ -1,0 +1,7 @@
+builder: PASS=179 FAIL=0 steps=56 categories={"doctor":38,"other":1,"tool":15,"command":4,"migration":24,"pilot":17,"opencode":60,"opencode-tui":16,"visual":4}
+verifier: PASS=179 FAIL=0 steps=56 categories={"doctor":38,"other":1,"tool":15,"command":4,"migration":24,"pilot":17,"opencode":60,"opencode-tui":16,"visual":4}
+drive_logs_equal=true
+builder_summary_has_note_not_verified=false
+verifier_summary_bytes=38818 builder_summary_bytes=37343
+builder_report_not_verified=true
+builder_report_no_live_tui_claim=false

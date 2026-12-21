@@ -1,0 +1,48 @@
+run_id=20261221-opencode-project-status-tui
+root=<owner-home>/.herdr/worktrees/omp-project-status/feat-opencode-project-status-tui
+scratch=/tmp/verify-omp-project-status-20261221-opencode-project-status-tui
+node=v26.13.1
+omp=/usr/local/bin/omp
+omp_version=omp/19.5.1
+opencode=/usr/sbin/opencode
+capture_proof=<owner-home>/.agents/pstack/enforce/capture-proof
+PASS doctor.node Node >= 22 (v26.13.1)
+PASS doctor.omp omp runnable at /usr/local/bin/omp
+PASS doctor.capture-proof <owner-home>/.agents/pstack/enforce/capture-proof executable
+PASS doctor.file.package.json exists
+PASS doctor.file.src/board.js exists
+PASS doctor.file.src/board-actions.js exists
+PASS doctor.file.src/pi-todo.js exists
+PASS doctor.file.src/extension.js exists
+PASS doctor.file.opencode/plugin.js exists
+PASS doctor.file.opencode/install.mjs exists
+PASS doctor.file.opencode/tui/plugin.js exists
+PASS doctor.file.opencode/tui/status.js exists
+PASS doctor.file.opencode/tui/runtime.js exists
+PASS doctor.file.opencode/install-tui.mjs exists
+PASS doctor.file.bin/omp-project-status.mjs exists
+PASS doctor.file.examples/board.example.json exists
+PASS doctor.file.examples/pi-todo-session.example.jsonl exists
+PASS doctor.file.examples/pi-todo-session-deleted.example.jsonl exists
+PASS doctor.file.examples/chief-state-regression.example.json exists
+PASS doctor.file.pilot/stage-chief-profile.mjs exists
+PASS doctor.file.pilot/omp-chief exists
+PASS doctor.file.pilot/AGENTS.omp-chief.overlay.md exists
+PASS doctor.file.README.md exists
+PASS doctor.file.docs/rollout.md exists
+PASS doctor.file.docs/chief-pilot.md exists
+PASS doctor.file..pstack/evidence.yml exists
+PASS doctor.file.enforce/evidence-check.mjs exists
+PASS doctor.file..github/workflows/evidence.yml exists
+PASS doctor.file..github/pull_request_template.md exists
+PASS doctor.file..agents/skills/verify-omp-project-status/SKILL.md exists
+PASS doctor.file..agents/skills/verify-omp-project-status/features/opencode-board.md exists
+PASS doctor.file..agents/skills/verify-omp-project-status/features/opencode-project-status-tui.md exists
+PASS doctor.file..agents/skills/verify-omp-project-status/scripts/opencode-tui-drive.mjs exists
+PASS doctor.evidence-check.exec executable
+PASS doctor.evidence.strict evidence.yml strict true
+PASS doctor.workflow workflow runs evidence-check.mjs
+PASS doctor.no.personal-path src/, bin/, and opencode/ contain no /home/ path
+PASS doctor.scratch-outside scratch outside repo: /tmp/verify-omp-project-status-20261221-opencode-project-status-tui
+doctor failed=0
+PASS step:unit-tests exit=0

@@ -1,0 +1,46 @@
+== head 66263613214fe8bd94140683302131892c454a6d ==
+== command: node enforce/evidence-check.mjs commits --repo . --range origin/main..HEAD --strict ==
+evidence OK
+exit=0
+== command: git diff --check ==
+exit=0
+== command: bash ~/.agents/skills/chief-dispatch/scripts/check-repo-ready.sh . --ship ==
+PASS: git repo: <owner-home>/.herdr/worktrees/omp-project-status/feat-opencode-project-status-tui
+PASS: .pstack/evidence.yml strict: true
+PASS: enforce/evidence-check.mjs executable
+PASS: .github/workflows/evidence.yml runs evidence-check.mjs
+PASS: .github/pull_request_template.md has mandatory pstack sections
+PASS: verification skill: .agents/skills/verify-omp-project-status/SKILL.md
+PASS: feature map index: .agents/skills/verify-omp-project-status/features/README.md
+PASS: feature map has at least one feature file
+PASS: verification skill has helper files
+PASS: SKILL.md has Launch section
+PASS: SKILL.md has Doctor section
+PASS: SKILL.md has Drive section
+PASS: SKILL.md has Evidence section
+PASS: SKILL.md has Cleanup section
+PASS: SKILL.md has Helpers section
+PASS: ship branch: feat/opencode-project-status-tui
+PASS: no uncommitted tracked changes
+PASS: commits ahead of origin/main: 2
+PASS: strict commit evidence resolves for origin/main..HEAD
+PASS: committed verification artifacts exist under verification/artifacts/
+READY: . (ship mode)
+exit=0
+== pr-body-draft mandatory sections + visual artifact check ==
+PASS heading Finish condition line=3
+PASS heading Why line=7
+PASS heading What changed line=11
+PASS heading Scope line=18
+PASS heading Tradeoffs line=22
+PASS heading Blast Radius line=28
+PASS heading Verification line=32
+PASS heading Visual proof line=46
+PASS heading Independent verifier line=50
+PASS heading Deferrals line=55
+visual_path=verification/artifacts/20261221-opencode-project-status-tui/visual-proof/verify-drive.png
+PASS visual_png size=1361060 magic=89504e470d0a1a0a
+verifier_section_present=true pending_allowed=true
+pr_body_lines=62 (pstack worker guideline <=40; non-blocking draft note)
+PR_DRAFT_SECTIONS_OK
+exit=0

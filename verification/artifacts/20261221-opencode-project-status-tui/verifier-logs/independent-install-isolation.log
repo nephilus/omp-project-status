@@ -1,0 +1,93 @@
+== usage/refusal ==
+PASS refuse.no-target.install.exit == 2
+PASS refuse.no-target.install.msg explains refusal
+PASS refuse.no-target.uninstall.exit == 2
+PASS refuse.no-target.uninstall.msg explains refusal
+PASS refuse.both-targets.exit == 2
+PASS refuse.root.exit == 1
+PASS refuse.root.msg explains refusal
+PASS refuse.no-side-effects no plugin dir created by refusals
+== install / idempotence ==
+PASS install.created.board.js created
+PASS install.exists.board.js exists
+PASS install.created.status.js created
+PASS install.exists.status.js exists
+PASS install.created.runtime.js created
+PASS install.exists.runtime.js exists
+PASS install.created.tui.js created
+PASS install.exists.tui.js exists
+700
+600 board.js
+600 runtime.js
+600 status.js
+600 tui.js
+PASS install.dir.mode 0700
+PASS install.file.mode.board.js 0600
+PASS install.file.mode.status.js 0600
+PASS install.file.mode.runtime.js 0600
+PASS install.file.mode.tui.js 0600
+PASS install.board.copy canonical copy
+PASS install.runtime.copy exact copy
+PASS install.tui.copy exact copy
+PASS install.status.import rewritten
+PASS install.idempotent.board.js unchanged
+PASS install.idempotent.status.js unchanged
+PASS install.idempotent.runtime.js unchanged
+PASS install.idempotent.tui.js unchanged
+PASS install.sentinel.server-plugin == // server plugin sentinel
+PASS install.sentinel.server-helper == // server helper sentinel
+PASS install.sentinel.unrelated-tui == // unrelated tui plugin
+PASS install.sentinel.pi == pi sentinel
+PASS install.sentinel.omp == omp sentinel
+PASS install.only-own-files-added == ./lib/omp-project-status/board.js
+./plugins/omp-project-status.js
+./plugins/opencode-project-status/board.js
+./plugins/opencode-project-status/runtime.js
+./plugins/opencode-project-status/status.js
+./plugins/opencode-project-status/tui.js
+./plugins/someone-else/tui.js
+== modified/foreign refusal ==
+PASS direct.install created own files
+PASS refuse.modified.install.exit == 1
+PASS refuse.modified.install.msg refused
+PASS refuse.modified.install.preserved == // owner modified
+PASS refuse.modified.uninstall.exit == 1
+PASS refuse.modified.uninstall.msg refused
+PASS refuse.modified.uninstall.preserved == // owner modified
+PASS refuse.modified.uninstall.no-partial-delete siblings intact
+PASS refuse.foreign.install.exit == 1
+PASS refuse.foreign.install.preserved == // foreign
+== uninstall isolation ==
+PASS uninstall.removed.board.js removed
+PASS uninstall.gone.board.js gone
+PASS uninstall.removed.status.js removed
+PASS uninstall.gone.status.js gone
+PASS uninstall.removed.runtime.js removed
+PASS uninstall.gone.runtime.js gone
+PASS uninstall.removed.tui.js removed
+PASS uninstall.gone.tui.js gone
+PASS uninstall.preserve-unrelated-inside notes.txt kept
+PASS uninstall.sentinel.server-plugin == // server plugin sentinel
+PASS uninstall.sentinel.server-helper == // server helper sentinel
+PASS uninstall.sentinel.unrelated-tui == // unrelated tui plugin
+PASS uninstall.sentinel.pi == pi sentinel
+PASS uninstall.sentinel.omp == omp sentinel
+PASS uninstall.idempotent.board.js absent
+PASS uninstall.idempotent.status.js absent
+PASS uninstall.idempotent.runtime.js absent
+PASS uninstall.idempotent.tui.js absent
+PASS uninstall.dir.removed own dir removed when empty
+PASS uninstall.server-and-unrelated-intact intact
+== existing server installer path unchanged ==
+PASS server.install.created.plugins/omp-project-status.js created
+PASS server.install.created.lib/omp-project-status/board.js created
+PASS server.install.created.lib/omp-project-status/board-actions.js created
+PASS server.install.no-tui-dir no TUI dir created
+PASS server.install.idempotent.plugins/omp-project-status.js unchanged
+PASS server.install.idempotent.lib/omp-project-status/board.js unchanged
+PASS server.install.idempotent.lib/omp-project-status/board-actions.js unchanged
+PASS server.uninstall.removed.plugins/omp-project-status.js removed
+PASS server.uninstall.removed.lib/omp-project-status/board.js removed
+PASS server.uninstall.removed.lib/omp-project-status/board-actions.js removed
+PASS server.uninstall.clean removed own server files
+SUMMARY fail=0

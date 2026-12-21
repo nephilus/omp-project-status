@@ -36,7 +36,7 @@ usage: verify.sh <command>
 
 commands:
   doctor                 read-only environment and repo readiness checks
-  drive [feature ...]    drive features: tool, command, migration, pilot, opencode, visual-proof (default: all)
+  drive [feature ...]    drive features: tool, command, migration, pilot, opencode, opencode-tui, visual-proof (default: all)
   all                    doctor, unit tests, all features, visual proof, cleanup
   cleanup                remove scratch directory for this run id
 EOF
@@ -113,6 +113,10 @@ doctor_checks() {
     src/extension.js \
     opencode/plugin.js \
     opencode/install.mjs \
+    opencode/tui/plugin.js \
+    opencode/tui/status.js \
+    opencode/tui/runtime.js \
+    opencode/install-tui.mjs \
     bin/omp-project-status.mjs \
     examples/board.example.json \
     examples/pi-todo-session.example.jsonl \
@@ -129,7 +133,9 @@ doctor_checks() {
     .github/workflows/evidence.yml \
     .github/pull_request_template.md \
     .agents/skills/verify-omp-project-status/SKILL.md \
-    .agents/skills/verify-omp-project-status/features/opencode-board.md; do
+    .agents/skills/verify-omp-project-status/features/opencode-board.md \
+    .agents/skills/verify-omp-project-status/features/opencode-project-status-tui.md \
+    .agents/skills/verify-omp-project-status/scripts/opencode-tui-drive.mjs; do
     if [ -e "$ROOT/$rel" ]; then
       ok "doctor.file.$rel" "exists"
     else
@@ -403,6 +409,67 @@ drive_opencode() {
   redact_artifacts
 }
 
+drive_opencode_tui() {
+  rm -rf "$SCRATCH/opencode-tui"
+  local oc="$SCRATCH/opencode-tui"
+  local home="$oc/home"
+  local config="$oc/config"
+  local state="$oc/state"
+  local board="$oc/tui-state/board.json"
+  local opencode_dir="$config/opencode"
+  local plugin="$opencode_dir/plugins/opencode-project-status/tui.js"
+  mkdir -p "$home" "$config" "$state"
+
+  mkdir -p "$home/.pi/agent/extensions" "$home/.omp/profiles/chief/agent/extensions"
+  printf 'pi sentinel\n' > "$home/.pi/agent/extensions/sentinel.js"
+  printf 'omp sentinel\n' > "$home/.omp/profiles/chief/agent/extensions/sentinel.js"
+
+  # Seed the existing server plugin/helper plus unrelated plugin content; TUI
+  # install/uninstall must leave all of these untouched.
+  mkdir -p "$opencode_dir/plugins/omp-project-status" "$opencode_dir/plugins/someone-else" "$opencode_dir/lib/omp-project-status"
+  printf '// server plugin sentinel\n' > "$opencode_dir/plugins/omp-project-status.js"
+  printf '// server helper sentinel\n' > "$opencode_dir/lib/omp-project-status/board.js"
+  printf '// unrelated tui plugin\n' > "$opencode_dir/plugins/someone-else/tui.js"
+
+  run_step "opencode-tui-install" "$LOG_DIR/opencode-tui-install.log" \
+    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
+      node "$ROOT/opencode/install-tui.mjs" install --target-home "$home" || true
+  if [ -d "$opencode_dir" ]; then
+    (cd "$opencode_dir" && find . -type f | sort) > "$LOG_DIR/opencode-tui-installed-files.txt"
+  fi
+  run_step "opencode-tui-install-idempotent" "$LOG_DIR/opencode-tui-install-idempotent.log" \
+    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
+      node "$ROOT/opencode/install-tui.mjs" install --target-home "$home" || true
+  if [ -d "$opencode_dir/plugins/opencode-project-status" ]; then
+    cp "$opencode_dir/plugins/opencode-project-status/status.js" "$LOG_DIR/opencode-tui-installed-status.js"
+    node -e '
+      const fs = require("node:fs");
+      const path = require("node:path");
+      const dir = process.argv[1];
+      console.log(`${(fs.statSync(dir).mode & 0o777).toString(8)} .`);
+      for (const name of fs.readdirSync(dir).sort()) {
+        console.log(`${(fs.statSync(path.join(dir, name)).mode & 0o777).toString(8)} ${name}`);
+      }
+    ' "$opencode_dir/plugins/opencode-project-status" > "$LOG_DIR/opencode-tui-installed-modes.txt"
+  fi
+
+  run_step "opencode-tui-drive" "$LOG_DIR/opencode-tui-drive.log" \
+    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
+      OMP_PROJECT_STATUS_BOARD="$board" \
+      OPENCODE_TUI_PLUGIN_PATH="$plugin" \
+      node "$SCRIPTS/opencode-tui-drive.mjs" || true
+
+  run_step "opencode-tui-uninstall" "$LOG_DIR/opencode-tui-uninstall.log" \
+    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
+      node "$ROOT/opencode/install-tui.mjs" uninstall --target-home "$home" || true
+  run_step "opencode-tui-uninstall-idempotent" "$LOG_DIR/opencode-tui-uninstall-idempotent.log" \
+    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
+      node "$ROOT/opencode/install-tui.mjs" uninstall --target-home "$home" || true
+
+  node "$SCRIPTS/checks.mjs" opencode-tui "$SCRATCH" "$LOG_DIR" "$ROOT"
+  redact_artifacts
+}
+
 drive_migration() {
   mkdir -p "$SCRATCH/migration/home"
   local mig="$SCRATCH/migration"
@@ -538,7 +605,7 @@ write_summary() {
     tail -n 12 "$LOG_DIR/unit-tests.log" 2>/dev/null || true
     printf '\n== key assertions (%s passed, %s failed) ==\n' \
       "$(grep -c '^PASS ' "$ASSERT_LOG" || true)" "$(grep -c '^FAIL ' "$ASSERT_LOG" || true)"
-    grep -E '^(PASS|FAIL) (tool\.|command\.|migration\.|pilot\.|opencode\.|visual\.|step:unit-tests|doctor\.(node|omp|capture-proof|evidence\.strict|workflow|no\.personal-path|scratch-outside))' \
+    grep -E '^(PASS|FAIL) (tool\.|command\.|migration\.|pilot\.|opencode\.|opencode-tui\.|visual\.|step:unit-tests|doctor\.(node|omp|capture-proof|evidence\.strict|workflow|no\.personal-path|scratch-outside))' \
       "$ASSERT_LOG" 2>/dev/null || true
     printf '\n== real omp extension tool call: upsert ==\n'
     cat "$LOG_DIR/omp-upsert.log" 2>/dev/null || true
@@ -598,6 +665,12 @@ write_summary() {
     cat "$LOG_DIR/opencode-gate-real-chief-list.log" 2>/dev/null || true
     printf '\n== OpenCode uninstall ==\n'
     cat "$LOG_DIR/opencode-uninstall.log" 2>/dev/null || true
+    printf '\n== OpenCode TUI project-status plugin (installed layout / fake TUI host) ==\n'
+    cat "$LOG_DIR/opencode-tui-install.log" 2>/dev/null || true
+    cat "$LOG_DIR/opencode-tui-install-idempotent.log" 2>/dev/null || true
+    cat "$LOG_DIR/opencode-tui-drive.log" 2>/dev/null || true
+    printf '\n== OpenCode TUI project-status uninstall ==\n'
+    cat "$LOG_DIR/opencode-tui-uninstall.log" 2>/dev/null || true
     printf '\n== real OpenCode isolated runtime attempt ==\n'
     cat "$LOG_DIR/opencode-real-runtime.log" 2>/dev/null || true
     cat "$LOG_DIR/opencode-real-runtime-server.log" 2>/dev/null || true
@@ -634,8 +707,8 @@ drive_visual() {
 
   - Capture command: \`$CAPTURE_PROOF terminal --input $LOG_DIR/summary.txt --out $VISUAL_DIR/verify-drive.png --title "omp-project-status verification ($VERIFY_RUN_ID)" --max-lines 500 --width 1180 --font-size 11\`
   - Captured at: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-  - Source text: \`verify/summary.txt\`, assembled from the actual logs in \`verify/\` (omp print-mode extension tool calls, canonical board JSON, RPC \`/project-status\` output, migration CLI output including \`--exclude-deleted\`, isolated Chief profile staging/launcher checks, real omp profile extension discovery in temp HOME, and the installed OpenCode board plugin exercised through a fake OpenCode V2 host in temp HOME including real-shaped \`chief.json\` ended/nextTask gating).
-  - Limits: headless print/RPC/CLI/fake-host outputs rendered to a terminal-style PNG with at most 500 wrapped lines; not an interactive TUI screenshot. Host Pi resume, real HOME apply, and Moshi launch wiring were not run. The isolated real OpenCode runtime attempt hit the sandbox localhost bind denial recorded in \`verify/opencode-real-runtime-server.log\`; live OpenCode server loading remains NOT VERIFIED.
+  - Source text: \`verify/summary.txt\`, assembled from the actual logs in \`verify/\` (omp print-mode extension tool calls, canonical board JSON, RPC \`/project-status\` output, migration CLI output including \`--exclude-deleted\`, isolated Chief profile staging/launcher checks, real omp profile extension discovery in temp HOME, the installed OpenCode board plugin exercised through a fake OpenCode V2 host in temp HOME including real-shaped \`chief.json\` ended/nextTask gating, and the installed OpenCode TUI project-status panel plugin driven through a fake TUI host covering slot/keymap registration, auto-open/toggle, pending/deleted filtering, width truncation, missing/malformed boards, reactive file/session refresh, and install/uninstall idempotence).
+  - Limits: headless print/RPC/CLI/fake-host outputs rendered to a terminal-style PNG with at most 500 wrapped lines; not an interactive TUI screenshot or a live OpenCode TUI session. Host Pi resume, real HOME apply, and Moshi launch wiring were not run. The isolated real OpenCode runtime attempt hit the sandbox localhost bind denial recorded in \`verify/opencode-real-runtime-server.log\`; live OpenCode server/TUI runtime loading of the panel plugin remains NOT VERIFIED.
 EOF
   sed -i "s|${HOME}|<owner-home>|g" "$VISUAL_DIR/index.md"
 
@@ -664,7 +737,7 @@ case "$cmd" in
   drive)
     ensure_run
     features=("$@")
-    if [ "${#features[@]}" -eq 0 ]; then features=(tool command migration pilot opencode visual-proof); fi
+    if [ "${#features[@]}" -eq 0 ]; then features=(tool command migration pilot opencode opencode-tui visual-proof); fi
     failed=0
     for feature in "${features[@]}"; do
       case "$feature" in
@@ -674,6 +747,7 @@ case "$cmd" in
           drive_migration || failed=1
           drive_pilot || failed=1
           drive_opencode || failed=1
+          drive_opencode_tui || failed=1
           drive_visual || failed=1
           ;;
         tool) drive_tool || failed=1 ;;
@@ -681,6 +755,7 @@ case "$cmd" in
         migration) drive_migration || failed=1 ;;
         pilot) drive_pilot || failed=1 ;;
         opencode) drive_opencode || failed=1 ;;
+        opencode-tui) drive_opencode_tui || failed=1 ;;
         visual-proof) drive_visual || failed=1 ;;
         *) printf 'unknown feature: %s\n' "$feature" >&2; usage; exit 2 ;;
       esac
@@ -699,6 +774,7 @@ case "$cmd" in
     drive_migration || failed=1
     drive_pilot || failed=1
     drive_opencode || failed=1
+    drive_opencode_tui || failed=1
     drive_visual || failed=1
     cleanup_run || failed=1
     counts || exit 1

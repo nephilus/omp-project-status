@@ -1,0 +1,19 @@
+PLUGIN_ID opencode-project-status
+SLOTS append=app,append=session.panel
+KEYMAP mode=global command=opencode-project-status.toggle bind=<leader>d palette=true
+AUTO_OPEN_HOME=undefined
+PANEL_OPEN name=opencode-project-status.board session=verify-session-1
+TOGGLE_CLOSE=closed
+TOGGLE_OPEN=open
+ROUTE_PANEL_SESSION=verify-session-2
+PANEL_TEXT_JSON=["Project status","verify-tui: pending row","verify-tui: active row continued","verify-tui: blocked row"]
+NARROW_TEXT_JSON=["Project s…","verify-tu…","verify-tu…","verify-tu…"]
+NARROW_MAX=10
+OTHER_PANEL_TEXT_JSON=[]
+MISSING_TEXT_JSON=["Project status","No active rows."]
+MALFORMED_TEXT_JSON=["Project status","Project status unavailable","Board file is malformed."]
+REFRESH_BEFORE_JSON=["Project status","refresh: before"]
+REFRESH_AFTER_JSON=["Project status","refresh: after","refresh: added"]
+SESSION_REFRESH_BEFORE_JSON=["Project status","session: before"]
+SESSION_REFRESH_AFTER_JSON=["Project status","session: after"]
+DRIVE_OK
