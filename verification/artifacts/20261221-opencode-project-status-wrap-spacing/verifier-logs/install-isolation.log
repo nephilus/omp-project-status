@@ -1,0 +1,91 @@
+== fresh temp HOME=/tmp/verify-wrap-isolation-XoTptE/home XDG_CONFIG_HOME=/tmp/verify-wrap-isolation-XoTptE/config XDG_STATE_HOME=/tmp/verify-wrap-isolation-XoTptE/state ==
+== server install ==
+created /tmp/verify-wrap-isolation-XoTptE/config/opencode/lib/omp-project-status/board.js
+created /tmp/verify-wrap-isolation-XoTptE/config/opencode/lib/omp-project-status/board-actions.js
+created /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/omp-project-status.js
+config_dir=/tmp/verify-wrap-isolation-XoTptE/config/opencode
+== tui install ==
+created /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/board.js
+created /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/status.js
+created /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/runtime.js
+created /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/tui.js
+config_dir=/tmp/verify-wrap-isolation-XoTptE/config/opencode
+== layout and modes ==
+600 lib/omp-project-status/board-actions.js
+600 lib/omp-project-status/board.js
+600 plugins/omp-project-status.js
+600 plugins/opencode-project-status/board.js
+600 plugins/opencode-project-status/runtime.js
+600 plugins/opencode-project-status/status.js
+600 plugins/opencode-project-status/tui.js
+644 plugins/other-tui/tui.js
+644 plugins/worker-note.txt
+== idempotent reinstalls ==
+unchanged /tmp/verify-wrap-isolation-XoTptE/config/opencode/lib/omp-project-status/board.js
+unchanged /tmp/verify-wrap-isolation-XoTptE/config/opencode/lib/omp-project-status/board-actions.js
+unchanged /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/omp-project-status.js
+config_dir=/tmp/verify-wrap-isolation-XoTptE/config/opencode
+unchanged /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/board.js
+unchanged /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/status.js
+unchanged /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/runtime.js
+unchanged /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/tui.js
+config_dir=/tmp/verify-wrap-isolation-XoTptE/config/opencode
+== server chief gating on installed plugin ==
+Project status board (1 row)
+Board: /tmp/verify-wrap-isolation-XoTptE/state/board.json
+#1 [active] Chief visible row
+    Updated: unknown
+SERVER_GATING_OK
+== hashes before TUI uninstall ==
+9a7cc9ecf1c00f9eb3b910ec40c20c6bbc77be5b77548a259bbf0b549ab34e32  <tmp>/config/opencode/lib/omp-project-status/board-actions.js
+34c1e232c992e37d3ede6fa9860ae5fcfc7c8bf18335c1fc65f6360d5bec2650  <tmp>/config/opencode/lib/omp-project-status/board.js
+ebc832a96490475259a49bec39ba9fe6b2a73cf5c54edf07aa43c1bae230e2f9  <tmp>/config/opencode/plugins/omp-project-status.js
+34c1e232c992e37d3ede6fa9860ae5fcfc7c8bf18335c1fc65f6360d5bec2650  <tmp>/config/opencode/plugins/opencode-project-status/board.js
+6160b76b04ebea5a36e3634b1715e7457d6f14173d61a0dfd7c8d70bdf91bb6c  <tmp>/config/opencode/plugins/opencode-project-status/runtime.js
+ce9b45649a2c6d3210f0b1d00ec73cc65dc8bc6e837592949e610c51b030343f  <tmp>/config/opencode/plugins/opencode-project-status/status.js
+36872fc005626a873a038bd44c8cc3dc39f57efb305141dbdfb0f31383deb14b  <tmp>/config/opencode/plugins/opencode-project-status/tui.js
+48a6fe984bd80611ca0990932d548c76e49849b625abdbe6c0bcb9410edc5400  <tmp>/config/opencode/plugins/other-tui/tui.js
+66b33da532200df5fac97354f531fea5840a2739ee2f7cd9d56ef49fdfafc62a  <tmp>/config/opencode/plugins/worker-note.txt
+d360a83b84ca9b0a2f88616344dcfdb1835514a578b6ce4d014b334a62a9b707  <tmp>/home/.omp/sentinel
+6bdeaf0943777fb8a110dd4e7aaddf97e8e97a2358e7b0115aca25d5b9e99455  <tmp>/home/.pi/sentinel
+== TUI uninstall ==
+removed /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/board.js
+removed /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/status.js
+removed /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/runtime.js
+removed /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/tui.js
+config_dir=/tmp/verify-wrap-isolation-XoTptE/config/opencode
+== check server/foreign/sentinels intact and TUI files gone ==
+TUI uninstall isolation OK
+== TUI uninstall idempotent ==
+absent /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/board.js
+absent /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/status.js
+absent /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/runtime.js
+absent /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/tui.js
+config_dir=/tmp/verify-wrap-isolation-XoTptE/config/opencode
+== reinstall TUI and uninstall server ==
+created /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/board.js
+created /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/status.js
+created /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/runtime.js
+created /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/tui.js
+config_dir=/tmp/verify-wrap-isolation-XoTptE/config/opencode
+removed /tmp/verify-wrap-isolation-XoTptE/config/opencode/lib/omp-project-status/board.js
+removed /tmp/verify-wrap-isolation-XoTptE/config/opencode/lib/omp-project-status/board-actions.js
+removed /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/omp-project-status.js
+config_dir=/tmp/verify-wrap-isolation-XoTptE/config/opencode
+server uninstall isolation OK
+absent /tmp/verify-wrap-isolation-XoTptE/config/opencode/lib/omp-project-status/board.js
+absent /tmp/verify-wrap-isolation-XoTptE/config/opencode/lib/omp-project-status/board-actions.js
+absent /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/omp-project-status.js
+config_dir=/tmp/verify-wrap-isolation-XoTptE/config/opencode
+== final TUI uninstall and sentinel check ==
+removed /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/board.js
+removed /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/status.js
+removed /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/runtime.js
+removed /tmp/verify-wrap-isolation-XoTptE/config/opencode/plugins/opencode-project-status/tui.js
+config_dir=/tmp/verify-wrap-isolation-XoTptE/config/opencode
+== sentinel hashes unchanged ==
+d360a83b84ca9b0a2f88616344dcfdb1835514a578b6ce4d014b334a62a9b707  <tmp>/home/.omp/sentinel
+6bdeaf0943777fb8a110dd4e7aaddf97e8e97a2358e7b0115aca25d5b9e99455  <tmp>/home/.pi/sentinel
+48a6fe984bd80611ca0990932d548c76e49849b625abdbe6c0bcb9410edc5400  <tmp>/config/opencode/plugins/other-tui/tui.js
+66b33da532200df5fac97354f531fea5840a2739ee2f7cd9d56ef49fdfafc62a  <tmp>/config/opencode/plugins/worker-note.txt
+INSTALL_ISOLATION_OK
