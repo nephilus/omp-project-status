@@ -11,11 +11,12 @@
     "omp-project-status": "./bin/omp-project-status.mjs"
   },
   "pi": {
-    "extensions": ["./src/extension.js"]
+    "extensions": [
+      "./src/extension.js"
+    ]
   },
   "files": [
     "bin",
-    "opencode",
     "src",
     "docs",
     "examples",

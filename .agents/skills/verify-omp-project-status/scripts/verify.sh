@@ -36,7 +36,7 @@ usage: verify.sh <command>
 
 commands:
   doctor                 read-only environment and repo readiness checks
-  drive [feature ...]    drive features: tool, command, migration, pilot, opencode, opencode-tui, visual-proof (default: all)
+  drive [feature ...]    drive features: tool, command, migration, pilot, visual-proof (default: all)
   all                    doctor, unit tests, all features, visual proof, cleanup
   cleanup                remove scratch directory for this run id
 EOF
@@ -84,7 +84,6 @@ doctor_checks() {
     printf 'node=%s\n' "$(node --version 2>&1 || true)"
     printf 'omp=%s\n' "$OMP_BIN"
     printf 'omp_version=%s\n' "$("$OMP_BIN" --version 2>&1 | head -n 1 || true)"
-    printf 'opencode=%s\n' "$(command -v opencode || true)"
     printf 'capture_proof=%s\n' "$CAPTURE_PROOF"
   } >> "$LOG_DIR/doctor.log"
 
@@ -111,31 +110,23 @@ doctor_checks() {
     src/board-actions.js \
     src/pi-todo.js \
     src/extension.js \
-    opencode/plugin.js \
-    opencode/install.mjs \
-    opencode/tui/plugin.js \
-    opencode/tui/status.js \
-    opencode/tui/runtime.js \
-    opencode/install-tui.mjs \
     bin/omp-project-status.mjs \
     examples/board.example.json \
     examples/pi-todo-session.example.jsonl \
     examples/pi-todo-session-deleted.example.jsonl \
-    examples/chief-state-regression.example.json \
     pilot/stage-chief-profile.mjs \
     pilot/omp-chief \
     pilot/AGENTS.omp-chief.overlay.md \
     README.md \
     docs/rollout.md \
     docs/chief-pilot.md \
+    docs/board-authoring-guidance.md \
     .pstack/evidence.yml \
     enforce/evidence-check.mjs \
     .github/workflows/evidence.yml \
     .github/pull_request_template.md \
     .agents/skills/verify-omp-project-status/SKILL.md \
-    .agents/skills/verify-omp-project-status/features/opencode-board.md \
-    .agents/skills/verify-omp-project-status/features/opencode-project-status-tui.md \
-    .agents/skills/verify-omp-project-status/scripts/opencode-tui-drive.mjs; do
+    .agents/skills/verify-omp-project-status/scripts/rpc-drive.mjs; do
     if [ -e "$ROOT/$rel" ]; then
       ok "doctor.file.$rel" "exists"
     else
@@ -158,10 +149,10 @@ doctor_checks() {
   else
     bad "doctor.workflow" "workflow missing evidence-check.mjs"; failed=1
   fi
-  if ! grep -R -n '/home/' "$ROOT/src" "$ROOT/bin" "$ROOT/opencode" >/dev/null 2>&1; then
-    ok "doctor.no.personal-path" "src/, bin/, and opencode/ contain no /home/ path"
+  if ! grep -R -n '/home/' "$ROOT/src" "$ROOT/bin" >/dev/null 2>&1; then
+    ok "doctor.no.personal-path" "src/ and bin/ contain no /home/ path"
   else
-    bad "doctor.no.personal-path" "personal /home/ path found in src/, bin/, or opencode/"; failed=1
+    bad "doctor.no.personal-path" "personal /home/ path found in src/ or bin/"; failed=1
   fi
   case "$SCRATCH" in
     "$ROOT"*)
@@ -274,199 +265,6 @@ drive_command() {
         --command "/project-status" || true
 
   node "$SCRIPTS/checks.mjs" command "$SCRATCH" "$LOG_DIR" "$ROOT"
-  redact_artifacts
-}
-
-drive_opencode() {
-  rm -rf "$SCRATCH/opencode"
-  local oc="$SCRATCH/opencode"
-  local home="$oc/home"
-  local config="$oc/config"
-  local state="$oc/state"
-  local board="$oc/state/board.json"
-  local moshi="$oc/moshi"
-  local session="verify-opencode-session"
-  local real_chief="01a29492-e8f0-71d3-b2b8-af8125800b26"
-  local shadow_session="ses_d694fc52cffesvImA5F7sV5KnX"
-  local nexttask_session="ses_nexttask_0000000000000000001"
-  local opencode_dir="$config/opencode"
-  local plugin="$opencode_dir/plugins/omp-project-status.js"
-  local opencode_bin="$(command -v opencode || true)"
-  mkdir -p "$home" "$config"
-
-  mkdir -p "$home/.pi/agent/extensions" "$home/.omp/profiles/chief/agent/extensions" "$home/.config/pi"
-  printf 'pi sentinel\n' > "$home/.pi/agent/extensions/sentinel.js"
-  printf 'omp sentinel\n' > "$home/.omp/profiles/chief/agent/extensions/sentinel.js"
-  printf '{}\n' > "$home/.config/pi/sentinel.json"
-
-  run_step "opencode-install" "$LOG_DIR/opencode-install.log" \
-    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
-      node "$ROOT/opencode/install.mjs" install --target-home "$home" || true
-  if [ -d "$opencode_dir" ]; then
-    (cd "$opencode_dir" && find . -type f | sort) > "$LOG_DIR/opencode-installed-files.txt"
-  fi
-  run_step "opencode-install-idempotent" "$LOG_DIR/opencode-install-idempotent.log" \
-    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
-      node "$ROOT/opencode/install.mjs" install --target-home "$home" || true
-
-  mkdir -p "$moshi"
-  printf '{"sessionId":"%s"}\n' "$session" > "$moshi/chief.json"
-
-  run_opencode_tool() {
-    local step="$1" args="$2" board_path="${3:-$board}" moshi_dir="${4:-$moshi}" session_id="${5:-$session}"
-    run_step "$step" "$LOG_DIR/$step.log" \
-      env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
-        OMP_PROJECT_STATUS_BOARD="$board_path" \
-        MOSHI_STATE_DIR="$moshi_dir" \
-        OPENCODE_PLUGIN_PATH="$plugin" \
-        OPENCODE_SESSION_ID="$session_id" \
-        node "$SCRIPTS/opencode-drive.mjs" tool "$args" || true
-  }
-  run_opencode_command() {
-    local step="$1" flag="$2" board_path="${3:-$board}" moshi_dir="${4:-$moshi}" session_id="${5:-$session}"
-    if [ -n "$flag" ]; then
-      run_step "$step" "$LOG_DIR/$step.log" \
-        env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
-          OMP_PROJECT_STATUS_BOARD="$board_path" \
-          MOSHI_STATE_DIR="$moshi_dir" \
-          OPENCODE_PLUGIN_PATH="$plugin" \
-          OPENCODE_SESSION_ID="$session_id" \
-          node "$SCRIPTS/opencode-drive.mjs" command "$flag" || true
-    else
-      run_step "$step" "$LOG_DIR/$step.log" \
-        env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
-          OMP_PROJECT_STATUS_BOARD="$board_path" \
-          MOSHI_STATE_DIR="$moshi_dir" \
-          OPENCODE_PLUGIN_PATH="$plugin" \
-          OPENCODE_SESSION_ID="$session_id" \
-          node "$SCRIPTS/opencode-drive.mjs" command || true
-    fi
-  }
-
-  run_opencode_tool "opencode-upsert" '{"action":"upsert","subject":"verify-opencode: initial state","status":"pending","description":"created by installed OpenCode board plugin","owner":"owner-verify"}'
-  if [ -f "$board" ]; then cp "$board" "$LOG_DIR/opencode-board-after-upsert.json"; fi
-  run_opencode_tool "opencode-list" '{"action":"list"}'
-  run_opencode_tool "opencode-update" '{"action":"upsert","id":1,"subject":"verify-opencode: blocked state","status":"blocked","description":"updated by installed OpenCode board plugin"}'
-  if [ -f "$board" ]; then cp "$board" "$LOG_DIR/opencode-board-after-update.json"; fi
-
-  run_step "opencode-command-board-export" "$LOG_DIR/opencode-command-board-export.log" \
-    env HOME="$home" node "$ROOT/bin/omp-project-status.mjs" export-pi \
-      --session "$ROOT/examples/pi-todo-session.example.jsonl" \
-      --out "$oc/command-board.json" || true
-  run_opencode_command "opencode-command-notify" "--ui-notify" "$oc/command-board.json"
-  run_opencode_command "opencode-command-fallback" "" "$oc/command-board.json"
-
-  run_opencode_tool "opencode-delete" '{"action":"delete","id":1}'
-  if [ -f "$board" ]; then cp "$board" "$LOG_DIR/opencode-board-after-delete.json"; fi
-
-  run_opencode_tool "opencode-error-unknown" '{"action":"bogus"}'
-  run_opencode_tool "opencode-error-delete-missing" '{"action":"delete","id":99}'
-  run_opencode_tool "opencode-error-subject" '{"action":"upsert","subject":"   "}'
-  printf '{bad' > "$oc/invalid-board.json"
-  run_opencode_tool "opencode-error-invalid-json" '{"action":"list"}' "$oc/invalid-board.json"
-  printf '{"version":1,"rows":[{"id":0,"subject":"bad","status":"pending"}]}' > "$oc/invalid-row-board.json"
-  run_opencode_tool "opencode-error-invalid-row" '{"action":"list"}' "$oc/invalid-row-board.json"
-
-  mkdir -p "$oc/moshi-mismatch"
-  printf '{"sessionId":"other-session"}\n' > "$oc/moshi-mismatch/chief.json"
-  run_opencode_tool "opencode-gate-missing" '{"action":"upsert","subject":"gate: missing"}' "$oc/gate-missing-board.json" "$oc/moshi-missing"
-  run_opencode_tool "opencode-gate-mismatch" '{"action":"upsert","subject":"gate: mismatch"}' "$oc/gate-mismatch-board.json" "$oc/moshi-mismatch"
-  run_opencode_command "opencode-gate-mismatch-command" "--ui-notify" "$oc/command-board.json" "$oc/moshi-mismatch"
-
-  mkdir -p "$oc/moshi-real"
-  cp "$ROOT/examples/chief-state-regression.example.json" "$oc/moshi-real/chief.json"
-  cp "$oc/command-board.json" "$oc/real-ended-board.json"
-  cp "$oc/real-ended-board.json" "$oc/real-ended-board-before.json"
-  run_opencode_tool "opencode-gate-real-ended-list" '{"action":"list"}' "$oc/real-ended-board.json" "$oc/moshi-real" "$shadow_session"
-  run_opencode_tool "opencode-gate-real-ended-upsert" '{"action":"upsert","subject":"gate: ended shadow"}' "$oc/real-ended-board.json" "$oc/moshi-real" "$shadow_session"
-  run_opencode_tool "opencode-gate-real-ended-delete" '{"action":"delete","id":1}' "$oc/real-ended-board.json" "$oc/moshi-real" "$shadow_session"
-  run_opencode_command "opencode-gate-real-ended-command" "--ui-notify" "$oc/real-ended-board.json" "$oc/moshi-real" "$shadow_session"
-  run_opencode_tool "opencode-gate-real-nexttask-list" '{"action":"list"}' "$oc/real-ended-board.json" "$oc/moshi-real" "$nexttask_session"
-  run_opencode_tool "opencode-gate-real-chief-list" '{"action":"list"}' "$oc/real-ended-board.json" "$oc/moshi-real" "$real_chief"
-
-  if [ -n "$opencode_bin" ]; then
-    mkdir -p "$oc/runtime-project"
-    run_step "opencode-real-runtime" "$LOG_DIR/opencode-real-runtime.log" \
-      env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$oc/runtime-state" \
-        XDG_DATA_HOME="$oc/runtime-data" XDG_CACHE_HOME="$oc/runtime-cache" \
-        timeout 25 sh -c 'cd "$1" && exec "$2" run "reply with ok"' _ "$oc/runtime-project" "$opencode_bin" || true
-    if [ -f "$oc/runtime-data/opencode/log/opencode.log" ]; then
-      cp "$oc/runtime-data/opencode/log/opencode.log" "$LOG_DIR/opencode-real-runtime-server.log"
-    fi
-  fi
-
-  mkdir -p "$opencode_dir/plugins" "$opencode_dir/lib"
-  printf '// unrelated\n' > "$opencode_dir/plugins/unrelated.js"
-  printf '// unrelated\n' > "$opencode_dir/lib/unrelated.js"
-  run_step "opencode-uninstall" "$LOG_DIR/opencode-uninstall.log" \
-    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
-      node "$ROOT/opencode/install.mjs" uninstall --target-home "$home" || true
-  run_step "opencode-uninstall-idempotent" "$LOG_DIR/opencode-uninstall-idempotent.log" \
-    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
-      node "$ROOT/opencode/install.mjs" uninstall --target-home "$home" || true
-
-  node "$SCRIPTS/checks.mjs" opencode "$SCRATCH" "$LOG_DIR" "$ROOT"
-  redact_artifacts
-}
-
-drive_opencode_tui() {
-  rm -rf "$SCRATCH/opencode-tui"
-  local oc="$SCRATCH/opencode-tui"
-  local home="$oc/home"
-  local config="$oc/config"
-  local state="$oc/state"
-  local board="$oc/tui-state/board.json"
-  local opencode_dir="$config/opencode"
-  local plugin="$opencode_dir/plugins/opencode-project-status/tui.js"
-  mkdir -p "$home" "$config" "$state"
-
-  mkdir -p "$home/.pi/agent/extensions" "$home/.omp/profiles/chief/agent/extensions"
-  printf 'pi sentinel\n' > "$home/.pi/agent/extensions/sentinel.js"
-  printf 'omp sentinel\n' > "$home/.omp/profiles/chief/agent/extensions/sentinel.js"
-
-  # Seed the existing server plugin/helper plus unrelated plugin content; TUI
-  # install/uninstall must leave all of these untouched.
-  mkdir -p "$opencode_dir/plugins/omp-project-status" "$opencode_dir/plugins/someone-else" "$opencode_dir/lib/omp-project-status"
-  printf '// server plugin sentinel\n' > "$opencode_dir/plugins/omp-project-status.js"
-  printf '// server helper sentinel\n' > "$opencode_dir/lib/omp-project-status/board.js"
-  printf '// unrelated tui plugin\n' > "$opencode_dir/plugins/someone-else/tui.js"
-
-  run_step "opencode-tui-install" "$LOG_DIR/opencode-tui-install.log" \
-    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
-      node "$ROOT/opencode/install-tui.mjs" install --target-home "$home" || true
-  if [ -d "$opencode_dir" ]; then
-    (cd "$opencode_dir" && find . -type f | sort) > "$LOG_DIR/opencode-tui-installed-files.txt"
-  fi
-  run_step "opencode-tui-install-idempotent" "$LOG_DIR/opencode-tui-install-idempotent.log" \
-    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
-      node "$ROOT/opencode/install-tui.mjs" install --target-home "$home" || true
-  if [ -d "$opencode_dir/plugins/opencode-project-status" ]; then
-    cp "$opencode_dir/plugins/opencode-project-status/status.js" "$LOG_DIR/opencode-tui-installed-status.js"
-    node -e '
-      const fs = require("node:fs");
-      const path = require("node:path");
-      const dir = process.argv[1];
-      console.log(`${(fs.statSync(dir).mode & 0o777).toString(8)} .`);
-      for (const name of fs.readdirSync(dir).sort()) {
-        console.log(`${(fs.statSync(path.join(dir, name)).mode & 0o777).toString(8)} ${name}`);
-      }
-    ' "$opencode_dir/plugins/opencode-project-status" > "$LOG_DIR/opencode-tui-installed-modes.txt"
-  fi
-
-  run_step "opencode-tui-drive" "$LOG_DIR/opencode-tui-drive.log" \
-    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
-      OMP_PROJECT_STATUS_BOARD="$board" \
-      OPENCODE_TUI_PLUGIN_PATH="$plugin" \
-      node "$SCRIPTS/opencode-tui-drive.mjs" || true
-
-  run_step "opencode-tui-uninstall" "$LOG_DIR/opencode-tui-uninstall.log" \
-    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
-      node "$ROOT/opencode/install-tui.mjs" uninstall --target-home "$home" || true
-  run_step "opencode-tui-uninstall-idempotent" "$LOG_DIR/opencode-tui-uninstall-idempotent.log" \
-    env HOME="$home" XDG_CONFIG_HOME="$config" XDG_STATE_HOME="$state" \
-      node "$ROOT/opencode/install-tui.mjs" uninstall --target-home "$home" || true
-
-  node "$SCRIPTS/checks.mjs" opencode-tui "$SCRATCH" "$LOG_DIR" "$ROOT"
   redact_artifacts
 }
 
@@ -605,12 +403,8 @@ write_summary() {
     tail -n 12 "$LOG_DIR/unit-tests.log" 2>/dev/null || true
     printf '\n== key assertions (%s passed, %s failed) ==\n' \
       "$(grep -c '^PASS ' "$ASSERT_LOG" || true)" "$(grep -c '^FAIL ' "$ASSERT_LOG" || true)"
-    grep -E '^(PASS|FAIL) (tool\.|command\.|migration\.|pilot\.|opencode\.|opencode-tui\.|visual\.|step:unit-tests|doctor\.(node|omp|capture-proof|evidence\.strict|workflow|no\.personal-path|scratch-outside))' \
+    grep -E '^(PASS|FAIL) (tool\.|command\.|migration\.|pilot\.|visual\.|step:unit-tests|doctor\.(node|omp|capture-proof|evidence\.strict|workflow|no\.personal-path|scratch-outside))' \
       "$ASSERT_LOG" 2>/dev/null || true
-    printf '\n== OpenCode TUI project-status plugin (installed layout / fake TUI host) ==\n'
-    cat "$LOG_DIR/opencode-tui-install.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-tui-install-idempotent.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-tui-drive.log" 2>/dev/null || true
     printf '\n== real omp extension tool call: upsert ==\n'
     cat "$LOG_DIR/omp-upsert.log" 2>/dev/null || true
     printf '\n== real omp extension tool call: list ==\n'
@@ -648,32 +442,6 @@ write_summary() {
     if [ -f "$mig/pi-restored.jsonl" ]; then
       sed -n '2p' "$mig/pi-restored.jsonl" | cut -c1-360
     fi
-    printf '\n== OpenCode board plugin (installed layout / fake V2 host) ==\n'
-    cat "$LOG_DIR/opencode-install.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-install-idempotent.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-upsert.log" 2>/dev/null || true
-    printf '\n== OpenCode board JSON after upsert ==\n'
-    cat "$LOG_DIR/opencode-board-after-upsert.json" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-update.log" 2>/dev/null || true
-    printf '\n== OpenCode command notify ==\n'
-    cat "$LOG_DIR/opencode-command-notify.log" 2>/dev/null || true
-    printf '\n== OpenCode gating (missing/mismatched chief.json) ==\n'
-    cat "$LOG_DIR/opencode-gate-missing.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-gate-mismatch.log" 2>/dev/null || true
-    printf '\n== OpenCode gating regression (real-shaped chief.json: ended/nextTask ids denied, live Chief allowed) ==\n'
-    cat "$LOG_DIR/opencode-gate-real-ended-list.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-gate-real-ended-upsert.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-gate-real-ended-delete.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-gate-real-ended-command.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-gate-real-nexttask-list.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-gate-real-chief-list.log" 2>/dev/null || true
-    printf '\n== OpenCode uninstall ==\n'
-    cat "$LOG_DIR/opencode-uninstall.log" 2>/dev/null || true
-    printf '\n== OpenCode TUI project-status uninstall ==\n'
-    cat "$LOG_DIR/opencode-tui-uninstall.log" 2>/dev/null || true
-    printf '\n== real OpenCode isolated runtime attempt ==\n'
-    cat "$LOG_DIR/opencode-real-runtime.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-real-runtime-server.log" 2>/dev/null || true
     printf '\n== pilot staging (isolated temp HOME) ==\n'
     cat "$LOG_DIR/pilot-refuse-no-target.log" 2>/dev/null | head -n 2 || true
     cat "$LOG_DIR/pilot-refuse-root.log" 2>/dev/null || true
@@ -707,8 +475,8 @@ drive_visual() {
 
   - Capture command: \`$CAPTURE_PROOF terminal --input $LOG_DIR/summary.txt --out $VISUAL_DIR/verify-drive.png --title "omp-project-status verification ($VERIFY_RUN_ID)" --max-lines 500 --width 1180 --font-size 11\`
   - Captured at: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-  - Source text: \`verify/summary.txt\`, assembled from the actual logs in \`verify/\` (omp print-mode extension tool calls, canonical board JSON, RPC \`/project-status\` output, migration CLI output including \`--exclude-deleted\`, isolated Chief profile staging/launcher checks, real omp profile extension discovery in temp HOME, the installed OpenCode board plugin exercised through a fake OpenCode V2 host in temp HOME including real-shaped \`chief.json\` ended/nextTask gating, and the installed OpenCode TUI project-status panel plugin driven through a fake TUI host covering slot/keymap registration, auto-open/toggle, theme-aware header/count/divider, tone glyphs/colors on real JSX props, bold name/muted detail with hanging indent, deleted/archived filtering, word-wrapped project blocks with blank separators, reactive width re-wrap without content loss, missing-theme fallback without hardcoded colors, missing/malformed boards, reactive file/session refresh, and install/uninstall idempotence).
-  - Limits: headless print/RPC/CLI/fake-host outputs rendered to a terminal-style PNG with at most 500 wrapped lines; not an interactive TUI screenshot or a live OpenCode TUI session. Host Pi resume, real HOME apply, and Moshi launch wiring were not run. The isolated real OpenCode runtime attempt hit the sandbox localhost bind denial recorded in \`verify/opencode-real-runtime-server.log\`; live OpenCode server/TUI runtime loading of the panel plugin remains NOT VERIFIED.
+  - Source text: \`verify/summary.txt\`, assembled from the actual logs in \`verify/\` (omp print-mode extension tool calls, canonical board JSON, RPC \`/project-status\` output, migration CLI output including \`--exclude-deleted\`, isolated Chief profile staging/launcher checks, and real omp profile extension discovery in temp HOME).
+  - Limits: headless print/RPC/CLI outputs rendered to a terminal-style PNG with at most 500 wrapped lines; not an interactive TUI screenshot. Host Pi resume, real HOME apply, and Moshi launch wiring were not run.
 EOF
   sed -i "s|${HOME}|<owner-home>|g" "$VISUAL_DIR/index.md"
 
@@ -737,7 +505,7 @@ case "$cmd" in
   drive)
     ensure_run
     features=("$@")
-    if [ "${#features[@]}" -eq 0 ]; then features=(tool command migration pilot opencode opencode-tui visual-proof); fi
+    if [ "${#features[@]}" -eq 0 ]; then features=(tool command migration pilot visual-proof); fi
     failed=0
     for feature in "${features[@]}"; do
       case "$feature" in
@@ -746,16 +514,12 @@ case "$cmd" in
           drive_command || failed=1
           drive_migration || failed=1
           drive_pilot || failed=1
-          drive_opencode || failed=1
-          drive_opencode_tui || failed=1
           drive_visual || failed=1
           ;;
         tool) drive_tool || failed=1 ;;
         command) drive_command || failed=1 ;;
         migration) drive_migration || failed=1 ;;
         pilot) drive_pilot || failed=1 ;;
-        opencode) drive_opencode || failed=1 ;;
-        opencode-tui) drive_opencode_tui || failed=1 ;;
         visual-proof) drive_visual || failed=1 ;;
         *) printf 'unknown feature: %s\n' "$feature" >&2; usage; exit 2 ;;
       esac
@@ -773,8 +537,6 @@ case "$cmd" in
     drive_command || failed=1
     drive_migration || failed=1
     drive_pilot || failed=1
-    drive_opencode || failed=1
-    drive_opencode_tui || failed=1
     drive_visual || failed=1
     cleanup_run || failed=1
     counts || exit 1
