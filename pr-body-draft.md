@@ -1,80 +1,58 @@
-# feat(opencode): add board plugin for Chief standing project board
+# fix(opencode): wrap TUI project status rows and space project blocks
 
 ## Finish condition
 
-OpenCode V2 board plugin and explicit temp-target install/uninstall for the same
-file-backed standing board as the omp `project_status` extension: shared
-`src/board.js` store, tool `project_status` (`list`, `upsert`, `delete`) and
-`/project-status` command, Chief-session gating, tests plus isolated fake V2
-host drive, docs, report, and rendered terminal visual proof; local commits only,
-no live config/state touched.
+The read-only OpenCode `opencode-project-status` TUI panel word-wraps each ongoing project subject to the panel content width with no lost content or ellipsis truncation, separates heading and project blocks with single blank lines, reacts to width changes, keeps all existing plugin/slot/toggle/refresh/install behavior, and ships unit tests, fake-host drive/checks, docs, report, visual proof, and local commit evidence.
 
 ## Why
 
-Work unit 2 of the OpenCode Chief gaps needs an OpenCode Chief to read and
-update the same standing project board file that the omp extension uses, without
-duplicating board validation/atomic-write logic or allowing global OpenCode
-worker sessions to mutate the Chief board. A task-store bridge is a separate
-later unit.
+The live right-pane panel showed each project as one tightly stacked, ellipsis-truncated line (for example `Portstamp: idle; main 34c42bc; PR #16 merged; verifier PASS;…`), which cut off status details and made adjacent projects hard to distinguish. Operators need readable wrapped project blocks with clear spacing.
 
 ## What changed
 
-Added `opencode/plugin.js` (OpenCode V2 `{ id, setup }` adapter registering
-`project_status` and `/project-status` with read-only `chief.json` session
-gating), `opencode/install.mjs` (explicit-target idempotent install/uninstall
-into `<config>/plugins/omp-project-status.js` plus shared helper copies under
-`<config>/lib/omp-project-status/`), shared `src/board-actions.js` reused by
-`src/extension.js`, unit tests under `test/`, a fake V2 host drive
-(`scripts/opencode-drive.mjs` + `verify.sh drive opencode`), updated README,
-`docs/chief-pilot.md`, and verification skill/feature docs.
+- `opencode/tui/status.js`: added `wrapLine` word wrapping (collapsing newlines/tabs/whitespace, splitting only unbreakable tokens wider than the pane, minimum sane content width 4 columns, no trailing spaces/content loss); `statusLines` wraps rows and messages, inserts one blank line between project blocks, and preserves board order and deleted/archived filtering.
+- `opencode/tui/plugin.js`: renders `Project status`, one blank line, then wrapped project blocks; heading stays single-line/truncated and width changes re-wrap reactively.
+- `test/opencode-tui-{status,plugin}.test.js`: added wrap, long-token fallback, narrow-width, newline collapse, no-trailing-space, block spacing, width reactivity/re-expand, content-loss, empty/malformed, order/filter, and refresh coverage.
+- `.agents/skills/verify-omp-project-status/scripts/{opencode-tui-drive.mjs,checks.mjs,verify.sh}`: fake TUI host drive now renders wrapped blocks with blank separators, verifies narrow re-wrap and wide re-expand, and logs readable panel render blocks for visual proof.
+- Updated `README.md`, verification `SKILL.md`, `features/README.md`, and `features/opencode-project-status-tui.md`; added artifact report, evidence, and visual proof.
 
 ## Scope
 
-Deliberately does not switch Chief, install into live `~/.config/opencode`,
-read/write live `~/.local/state/omp-project-status/board.json`, `~/.pi`,
-`~/.moshi`, or live Chief state, bridge Moshi task records, push, or open a PR.
+Only this worktree and its verification artifacts changed. No live `~/.config/opencode`, live board/chief state, `~/.pi`, `~/.moshi`, host config, timers, or other repos were touched; no push, PR, or merge. Server plugin `omp-project-status`, `project_status` tool, `/project-status` command, Chief gating, and decoupled `install-tui.mjs` path are unchanged.
 
 ## Tradeoffs
 
-- Chief-session gating is implemented (missing/mismatched `chief.json` is a
-  silent no-op) because a global OpenCode plugin loads for every session and
-  unlike omp profiles cannot enforce Chief-only loading by placement alone.
-- Install uses explicit `--target-home`/`--config-dir` and refuses differing
-  existing files rather than overwriting; upgrades require an explicit future
-  replace path instead of silent overwrite.
-- Verification stages exact source copies under scratch with scratch `--cwd`
-  and runnable `OMP_BIN` detection to work around a denied PATH omp symlink and
-  worktree scan hang in this sandbox; production code and old tests unchanged.
+- Rows wrap rather than truncate so all words survive, at the cost of more vertical lines in very narrow panes; heading stays one line with `…` at narrow widths because it only names the panel.
+- Content width is clamped to a 4-column minimum so ultra-narrow widths terminate predictably and stay readable without infinite loops; normal 42-column pane content width remains 40.
+- `truncateLine` remains for the heading and existing helper API/tests; row/message rendering uses `wrapLine`.
 
 ## Blast Radius
 
-Shared `src/board-actions.js` refactor affects the omp extension path; all
-existing board/extension/CLI/Pi tests and real omp tool/RPC/migration/pilot
-drives still pass. New OpenCode files are additive and install only on explicit
-target. Live host files are untouched; no network/daemon/new runtime deps.
+Changes are confined to the TUI status renderer, panel slot composition, TUI unit tests, fake-host drive/checks, and docs. Existing omp tool/RPC, migration CLI, pilot, OpenCode server plugin/gating, TUI install/uninstall, watcher/session refresh, and all prior unit tests re-ran green in the full verification run. No runtime dependency, write path, or live host file is touched.
 
 ## Verification
 
-- artifact: `verification/artifacts/20261221-opencode-chief-board/report.md` — builder report with commands, exit codes, counts, decisions, and NOT VERIFIED limits
-- artifact: `verification/artifacts/20261221-opencode-chief-board/verify/assertions.log` — 142 PASS, 0 FAIL assertions including 46 OpenCode assertions
-- artifact: `verification/artifacts/20261221-opencode-chief-board/verify/unit-tests.log` — 30 tests, 30 passed, 0 failed (baseline 20 before changes)
-- command: `npm test` — 30 tests, 30 passed, 0 failed
-- command: `node enforce/evidence-check.mjs commits --repo . --range origin/main..HEAD --strict` — `evidence OK` after final commit
-- command: `env VERIFY_RUN_ID=20261221-opencode-chief-board bash .agents/skills/verify-omp-project-status/scripts/verify.sh all` — exit 0, 142 assertions passed, 0 failed; preserved omp/RPC/migration/pilot + OpenCode fake-host drive; scratch cleaned
+- artifact: `verification/artifacts/20261221-opencode-project-status-wrap-spacing/report.md` — builder report with wrapped example, commands, counts, decisions, and NOT VERIFIED limits
+- artifact: `verification/artifacts/20261221-opencode-project-status-wrap-spacing/verify/assertions.log` — full verify assertions, 0 failed
+- artifact: `verification/artifacts/20261221-opencode-project-status-wrap-spacing/verify/opencode-tui-drive.log` — installed fake TUI host drive with wrapped/blank-line panel render and `DRIVE_OK`
+- command: `npm test` — 44 tests, 44 passed, 0 failed
+- command: `env VERIFY_RUN_ID=20261221-opencode-project-status-wrap-spacing bash .agents/skills/verify-omp-project-status/scripts/verify.sh all` — exit 0, all assertions passed, scratch cleaned
+- command: `node enforce/evidence-check.mjs commits --repo . --range origin/main..HEAD --strict` — `evidence OK`
+- command: `bash ~/.agents/skills/chief-dispatch/scripts/check-repo-ready.sh . --ship` — `READY (ship mode)`
 
 ## Visual proof
 
-- visual: `verification/artifacts/20261221-opencode-chief-board/visual-proof/verify-drive.png` — rendered terminal proof of real verification outputs including installed OpenCode plugin drive, gating, uninstall, and isolated real-runtime denial; captured with `capture-proof terminal` from `verify/summary.txt` on 2026-12-20T21:05:23Z; limits: headless/fake-host output, not an interactive TUI screenshot; live OpenCode server loading is NOT VERIFIED due sandbox localhost bind denial (`permission denied 127.0.0.1:0`)
+- visual: `verification/artifacts/20261221-opencode-project-status-wrap-spacing/visual-proof/verify-drive.png` — rendered terminal proof including the wrapped multi-line project blocks with blank lines between projects from the installed fake-host drive; limits: headless/fake-host output, not a live OpenCode TUI screenshot (live TUI capture is NOT VERIFIED in this sandbox and is an owner/Chief post-install step)
 
 ## Independent verifier
 
-- agent/session: pending fresh independent verifier (not run in this prep-only work unit; required before opening PR)
+- agent/session: pending fresh independent verifier (builder did not write `verifier-report.md`)
 - verdict: pending
 
 ## Deferrals
 
-Task-store bridge (next work unit); live OpenCode server runtime plugin loading and host apply into `~/.config/opencode`; live Moshi `chief.json` session/source wiring; fresh independent verifier pass; remote push/PR/CI. All documented as NOT VERIFIED/owner steps in the report.
+Live OpenCode TUI runtime rendering/screenshot and live `~/.config/opencode` apply remain NOT VERIFIED in this sandbox (fake TUI host plus isolated temp HOME/XDG only); fresh independent verifier pass and remote push/PR/CI remain owner steps.
 
 ## Layer
 
-Layer 1 repo adapter/shared code and docs, plus layer 2 mechanical verification/evidence gates.
+Layer 1 TUI plugin/status code and docs plus layer 2 unit/fake-host verification/evidence/visual-proof gates.

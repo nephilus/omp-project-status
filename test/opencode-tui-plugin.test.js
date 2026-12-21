@@ -215,7 +215,7 @@ test("TUI plugin registers real session.panel/app slots and keymap toggle, auto-
   }
 });
 
-test("TUI panel renders visible rows in board order as one width-safe line each and handles empty/malformed boards", async () => {
+test("TUI panel renders visible rows in board order with wrapping, blank blocks, and safe empty/malformed boards", async () => {
   const { tmp, env } = tempEnv();
   try {
     seedBoard(env.OMP_PROJECT_STATUS_BOARD, [
@@ -240,18 +240,45 @@ test("TUI panel renders visible rows in board order as one width-safe line each 
     const wide = collectText(root);
     assert.deepEqual(wide, [
       "Project status",
+      "",
       "alpha: pending",
+      "",
       "gamma: active continued",
+      "",
       "epsilon: blocked",
     ]);
-    assert.ok(wide.every((line) => !line.includes("\n")));
+    assert.ok(wide.every((line) => !line.includes("\n") && !line.includes("\t")));
+    assert.ok(wide.every((line) => line === line.trimEnd()));
+    assert.equal(wide[0], "Project status");
+    assert.equal(wide[1], "");
+    assert.notEqual(wide.at(-1), "");
+    assert.ok(!wide.some((line, index) => line === "" && wide[index + 1] === ""));
 
-    // Width changes are read reactively and truncate every line.
+    // Width changes are read reactively and re-wrap rows without truncating them.
     host.setWidth(12);
     const narrow = collectText(root);
-    assert.equal(narrow.length, 4);
+    assert.deepEqual(narrow, [
+      "Project s…",
+      "",
+      "alpha:",
+      "pending",
+      "",
+      "gamma:",
+      "active",
+      "continued",
+      "",
+      "epsilon:",
+      "blocked",
+    ]);
     assert.ok(narrow.every((line) => Array.from(line).length <= contentWidth(12)));
-    assert.ok(narrow.slice(1).every((line) => line.endsWith("…")));
+    assert.ok(narrow.every((line) => line === line.trimEnd()));
+    const narrowBody = narrow.slice(2).filter((line) => line !== "");
+    assert.ok(narrowBody.every((line) => !line.endsWith("…")));
+    assert.equal(narrowBody.join(" "), "alpha: pending gamma: active continued epsilon: blocked");
+
+    // Returning to a wide pane restores single-line rows in the same blocks.
+    host.setWidth(42);
+    assert.deepEqual(collectText(root), wide);
 
     // A non-matching panel name renders nothing (other plugins' panels coexist).
     const otherPanel = {
@@ -268,7 +295,7 @@ test("TUI panel renders visible rows in board order as one width-safe line each 
       sessionID: "ses-one",
       width: 42,
     });
-    assert.deepEqual(collectText(missingRoot), ["Project status", "No active rows."]);
+    assert.deepEqual(collectText(missingRoot), ["Project status", "", "No active rows."]);
 
     // Malformed board is safe and reports unavailable without throwing.
     writeFileSync(env.OMP_PROJECT_STATUS_BOARD, "{bad");
@@ -279,9 +306,98 @@ test("TUI panel renders visible rows in board order as one width-safe line each 
     });
     assert.deepEqual(collectText(malformedRoot), [
       "Project status",
+      "",
       "Project status unavailable",
       "Board file is malformed.",
     ]);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("TUI panel wraps long subjects and unbreakable tokens into readable blocks across widths", async () => {
+  const { tmp, env } = tempEnv();
+  try {
+    const subjects = [
+      "Portstamp: idle; main 34c42bc; PR #16 merged; verifier PASS;",
+      "Beta: pending follow-up",
+      "token: 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ tail",
+    ];
+    seedBoard(env.OMP_PROJECT_STATUS_BOARD, [
+      { id: 1, subject: subjects[0], status: "active" },
+      { id: 2, subject: subjects[1], status: "pending" },
+      { id: 3, subject: subjects[2], status: "blocked" },
+    ]);
+    const plugin = createTuiPlugin({ env, watch: false });
+    const host = fakeTuiHost({ type: "session", sessionID: "ses-wrap" });
+    await plugin.setup(host.ctx);
+    const panelInput = {
+      name: PANEL_NAME,
+      sessionID: "ses-wrap",
+      get width() {
+        return host.width();
+      },
+    };
+    const root = renderPanel(host, panelInput);
+    const wide = collectText(root);
+    assert.deepEqual(wide, [
+      "Project status",
+      "",
+      "Portstamp: idle; main 34c42bc; PR #16",
+      "merged; verifier PASS;",
+      "",
+      "Beta: pending follow-up",
+      "",
+      "token:",
+      "0123456789abcdefghijklmnopqrstuvwxyzABCD",
+      "EFGHIJKLMNOPQRSTUVWXYZ tail",
+    ]);
+    assert.ok(wide.every((line) => Array.from(line).length <= contentWidth(42)));
+    assert.ok(wide.every((line) => line === line.trimEnd()));
+    assert.equal(wide[0], "Project status");
+    assert.equal(wide[1], "");
+    assert.equal(wide.at(-1), "EFGHIJKLMNOPQRSTUVWXYZ tail");
+
+    for (const width of [12, 3, 80]) {
+      host.setWidth(width);
+      const lines = collectText(root);
+      const maxWidth = contentWidth(width);
+      assert.ok(lines.every((line) => Array.from(line).length <= maxWidth));
+      assert.ok(lines.every((line) => line === line.trimEnd()));
+      assert.ok(lines.every((line) => !line.includes("\n") && !line.includes("\t")));
+      assert.equal(lines[0].length > 0, true);
+      assert.equal(lines[1], "");
+      assert.notEqual(lines.at(-1), "");
+      assert.ok(!lines.some((line, index) => line === "" && lines[index + 1] === ""));
+      assert.ok(!lines.slice(2).some((line) => line.endsWith("…")));
+      const blocks = lines.slice(2).join("\n").split("\n\n");
+      assert.equal(blocks.length, 3, `expected three project blocks at width ${width}`);
+      assert.deepEqual(
+        blocks.map((block) => block.replace(/\s+/g, "")),
+        subjects.map((subject) => subject.replace(/\s+/g, "")),
+      );
+    }
+
+    host.setWidth(12);
+    const narrow = collectText(root);
+    const narrowBlocks = narrow.slice(2).join("\n").split("\n\n");
+    assert.ok(narrowBlocks[0].includes("\n"), "long subject did not wrap at narrow width");
+    assert.equal(narrowBlocks[0].replace(/\s+/g, ""), subjects[0].replace(/\s+/g, ""));
+
+    host.setWidth(80);
+    const extraWide = collectText(root);
+    assert.deepEqual(extraWide, [
+      "Project status",
+      "",
+      subjects[0],
+      "",
+      subjects[1],
+      "",
+      subjects[2],
+    ]);
+
+    host.setWidth(42);
+    assert.deepEqual(collectText(root), wide);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -303,7 +419,11 @@ test("TUI panel refreshes on board file changes and on session route/session cha
       sessionID: "ses-one",
       width: 42,
     });
-    assert.deepEqual(collectText(watchedRoot), ["Project status", "reactive: first state"]);
+    assert.deepEqual(collectText(watchedRoot), [
+      "Project status",
+      "",
+      "reactive: first state",
+    ]);
 
     seedBoard(env.OMP_PROJECT_STATUS_BOARD, [
       { id: 1, subject: "reactive: second state", status: "active" },
@@ -313,7 +433,9 @@ test("TUI panel refreshes on board file changes and on session route/session cha
     await waitFor(() => collectText(watchedRoot).includes("reactive: second state"));
     assert.deepEqual(collectText(watchedRoot), [
       "Project status",
+      "",
       "reactive: second state",
+      "",
       "reactive: added row",
     ]);
 
@@ -332,13 +454,21 @@ test("TUI panel refreshes on board file changes and on session route/session cha
       },
       width: 42,
     });
-    assert.deepEqual(collectText(sessionRoot), ["Project status", "session: before"]);
+    assert.deepEqual(collectText(sessionRoot), [
+      "Project status",
+      "",
+      "session: before",
+    ]);
 
     seedBoard(env.OMP_PROJECT_STATUS_BOARD, [
       { id: 1, subject: "session: after", status: "pending" },
     ]);
     setSessionID("ses-two");
-    assert.deepEqual(collectText(sessionRoot), ["Project status", "session: after"]);
+    assert.deepEqual(collectText(sessionRoot), [
+      "Project status",
+      "",
+      "session: after",
+    ]);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

@@ -95,9 +95,9 @@ export function createTuiPlugin(options = {}) {
             const width =
               typeof props.panel.width === "number" ? props.panel.width : undefined;
             const header = truncateLine(PANEL_HEADER, contentWidth(width));
-            return [header, ...statusLines(current, width)].map((line) =>
-              jsx("text", { children: line }),
-            );
+            const body = statusLines(current, width);
+            const lines = body.length > 0 ? [header, "", ...body] : [header];
+            return lines.map((line) => jsx("text", { children: line }));
           },
         });
       }

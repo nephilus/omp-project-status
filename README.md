@@ -165,12 +165,17 @@ Placement and visible behavior:
   by host `session.sidebar.toggle`/`<leader>b`). The plugin uses the preferred
   panel auto-open and documents this instead of claiming always-visible
   sidebar content; an active panel takes precedence over the sidebar.
-- **Content** — one line per visible row in board order using `subject`:
-  excludes status `deleted`/`archived` (and metadata flags), keeps
-  pending/active/blocked/custom rows; collapses whitespace/newlines; truncates
-  each line to panel width minus padding with `…`. Missing/empty/deleted-only
-  boards show `No active rows.`; malformed/invalid boards show
-  `Project status unavailable` safely without throwing.
+- **Content** — visible rows in board order using `subject`, exported as
+  readable blocks separated by one blank line (and one blank line after the
+  `Project status` heading): excludes status `deleted`/`archived` (and metadata
+  flags), keeps pending/active/blocked/custom rows; collapses whitespace and
+  embedded newlines/tabs to single spaces; word-wraps each subject to the
+  panel content width (panel width minus 2 columns padding, minimum sane width
+  of 4 columns) preserving every word, breaking only an unbreakable token
+  wider than the pane and never truncating rows with `…`. Width changes
+  re-wrap reactively. Missing/empty/deleted-only boards show `No active rows.`;
+  malformed/invalid boards show `Project status unavailable` plus a wrapped
+  detail line safely without throwing. No line carries trailing spaces.
 - **Refresh** — watches the resolved board directory for
   create/change/rename/delete with a debounced refresh plus unref'd poll
   fallback for missing parents; also re-reads on reactive `panel.sessionID`
