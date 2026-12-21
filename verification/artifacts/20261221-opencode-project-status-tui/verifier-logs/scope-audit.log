@@ -1,0 +1,104 @@
+== git diff --stat origin/main..HEAD ==
+ .agents/skills/verify-omp-project-status/SKILL.md  |  28 +-
+ .../verify-omp-project-status/features/README.md   |   5 +-
+ .../features/opencode-project-status-tui.md        | 181 +++++++
+ .../verify-omp-project-status/scripts/checks.mjs   | 173 ++++++-
+ .../scripts/opencode-tui-drive.mjs                 | 395 +++++++++++++++
+ .../verify-omp-project-status/scripts/verify.sh    |  88 +++-
+ README.md                                          |  62 ++-
+ opencode/install-tui.mjs                           | 243 ++++++++++
+ opencode/tui/plugin.js                             | 149 ++++++
+ opencode/tui/runtime.js                            | 142 ++++++
+ opencode/tui/status.js                             | 273 +++++++++++
+ test/opencode-tui-install.test.js                  | 221 +++++++++
+ test/opencode-tui-plugin.test.js                   | 345 +++++++++++++
+ test/opencode-tui-status.test.js                   | 257 ++++++++++
+ .../decisions.tsv                                  |   7 +
+ .../pr-body-draft.md                               |  61 +++
+ .../20261221-opencode-project-status-tui/report.md | 262 ++++++++++
+ .../verify/assertions.log                          | 179 +++++++
+ .../verify/board-after-delete.json                 |   6 +
+ .../verify/board-after-update.json                 |  16 +
+ .../verify/board-after-upsert.json                 |  16 +
+ .../verify/capture-proof.log                       |   1 +
+ .../verify/command-board-export.log                |   1 +
+ .../verify/doctor.log                              |  48 ++
+ .../verify/migration-deleted-export.log            |   1 +
+ .../verify/migration-deleted-lossless.log          |   1 +
+ .../verify/migration-deleted-reexport.log          |   1 +
+ .../verify/migration-deleted-restore.log           |   1 +
+ .../verify/migration-deleted-show.log              |   9 +
+ .../verify/migration-export.log                    |   1 +
+ .../verify/migration-no-snapshot.log               |   1 +
+ .../verify/migration-reexport.log                  |   1 +
+ .../verify/migration-restore.log                   |   1 +
+ .../verify/migration-show.log                      |   9 +
+ .../verify/omp-delete.log                          |   9 +
+ .../verify/omp-list.log                            |   9 +
+ .../verify/omp-update.log                          |   9 +
+ .../verify/omp-upsert.log                          |   9 +
+ .../verify/opencode-board-after-delete.json        |   6 +
+ .../verify/opencode-board-after-update.json        |  16 +
+ .../verify/opencode-board-after-upsert.json        |  16 +
+ .../verify/opencode-command-board-export.log       |   1 +
+ .../verify/opencode-command-fallback.log           |  21 +
+ .../verify/opencode-command-notify.log             |  22 +
+ .../verify/opencode-delete.log                     |  11 +
+ .../verify/opencode-error-delete-missing.log       |   3 +
+ .../verify/opencode-error-invalid-json.log         |   3 +
+ .../verify/opencode-error-invalid-row.log          |   3 +
+ .../verify/opencode-error-subject.log              |   3 +
+ .../verify/opencode-error-unknown.log              |   3 +
+ .../verify/opencode-gate-mismatch-command.log      |   3 +
+ .../verify/opencode-gate-mismatch.log              |   6 +
+ .../verify/opencode-gate-missing.log               |   6 +
+ .../verify/opencode-gate-real-chief-list.log       |  14 +
+ .../verify/opencode-gate-real-ended-command.log    |   3 +
+ .../verify/opencode-gate-real-ended-delete.log     |   6 +
+ .../verify/opencode-gate-real-ended-list.log       |   6 +
+ .../verify/opencode-gate-real-ended-upsert.log     |   6 +
+ .../verify/opencode-gate-real-nexttask-list.log    |   6 +
+ .../verify/opencode-install-idempotent.log         |   4 +
+ .../verify/opencode-install.log                    |   4 +
+ .../verify/opencode-installed-files.txt            |   3 +
+ .../verify/opencode-list.log                       |  11 +
+ .../verify/opencode-real-runtime-server.log        |   4 +
+ .../verify/opencode-real-runtime.log               |   1 +
+ .../verify/opencode-tui-drive.log                  |  19 +
+ .../verify/opencode-tui-install-idempotent.log     |   5 +
+ .../verify/opencode-tui-install.log                |   5 +
+ .../verify/opencode-tui-installed-files.txt        |   7 +
+ .../verify/opencode-tui-installed-modes.txt        |   5 +
+ .../verify/opencode-tui-installed-status.js        | 273 +++++++++++
+ .../verify/opencode-tui-uninstall-idempotent.log   |   5 +
+ .../verify/opencode-tui-uninstall.log              |   5 +
+ .../verify/opencode-uninstall-idempotent.log       |   4 +
+ .../verify/opencode-uninstall.log                  |   4 +
+ .../verify/opencode-update.log                     |  11 +
+ .../verify/opencode-upsert.log                     |  11 +
+ .../verify/pilot-launcher.log                      |   0
+ .../verify/pilot-omp-profile-tool.log              |   8 +
+ .../verify/pilot-refuse-no-target.log              |  16 +
+ .../verify/pilot-refuse-root.log                   |   1 +
+ .../verify/pilot-stage-backup.log                  |   3 +
+ .../verify/pilot-stage-idempotent.log              |   2 +
+ .../verify/pilot-stage.log                         |   2 +
+ .../verify/rpc-command-step.log                    |   0
+ .../verify/rpc-output.log                          |   6 +
+ .../verify/rpc-stderr.log                          |   0
+ .../verify/steps.tsv                               |  57 +++
+ .../verify/summary.txt                             | 539 +++++++++++++++++++++
+ .../verify/unit-tests.log                          |  51 ++
+ .../visual-proof/index.md                          |   8 +
+ .../visual-proof/verify-drive.png                  | Bin 0 -> 1361060 bytes
+ 92 files changed, 4437 insertions(+), 22 deletions(-)
+
+== unchanged server/extension/migration files vs origin/main ==
+(empty above means unchanged)
+
+== grep personal /home/ paths in source/tests/installer/scripts ==
+NONE_FOUND
+
+== branch/worktree before verifier commit ==
+66263613214fe8bd94140683302131892c454a6d
+?? verification/artifacts/20261221-opencode-project-status-tui/verifier-logs/

@@ -1,0 +1,51 @@
+npm notice run omp-project-status@0.1.0 test
+npm notice run node --test test/*.test.js
+✔ resolveBoardPath precedence: explicit, env, config, default (5.500585ms)
+✔ readBoard missing file returns empty board; malformed boards are rejected (8.479507ms)
+✔ upsertRow creates, updates, preserves metadata, and deleteRow removes (3.363637ms)
+✔ writeBoard writes readable JSON atomically with 0600 file and 0700 new parent (6.192599ms)
+✔ atomicWriteFile replaces existing file and leaves no temp files (3.83388ms)
+✔ formatBoard and formatRow render readable status lines (0.644836ms)
+✔ CLI export, show, and restore round-trip on the synthetic fixture (434.188893ms)
+✔ CLI export-pi keeps deleted rows by default and --exclude-deleted drops tombstones (331.146978ms)
+✔ CLI uses OMP_PROJECT_STATUS_BOARD when --out is omitted (68.390255ms)
+✔ CLI reports usage and runtime errors with distinct exit codes (251.512362ms)
+✔ extension registers project_status tool and project-status command without shadowing todo (3.979236ms)
+✔ project_status tool upserts, lists, updates, deletes, and persists JSON (11.02506ms)
+✔ extension resolves the default board path from HOME when no boardPath option is given (4.959972ms)
+✔ installer copies plugin and shared helper into temp HOME, is idempotent, and installed plugin runs (209.938063ms)
+✔ uninstall removes only installed plugin/helper files and leaves omp, Pi, and unrelated files untouched (223.191662ms)
+✔ installer refuses without explicit target, refuses unsafe targets, and refuses to overwrite or remove foreign files (516.028107ms)
+✔ installer falls back to <target-home>/.config when XDG_CONFIG_HOME is unset (128.924173ms)
+✔ opencode plugin registers project_status tool and project-status command with matching schema (9.517905ms)
+✔ opencode tool lists missing board, upserts, updates while preserving owner/metadata/nextId, and deletes (16.603191ms)
+✔ opencode tool fails closed on invalid JSON, invalid rows, unknown actions, and leaves board unmutated (14.113253ms)
+✔ opencode plugin board path precedence: explicit option, env, config, then default (5.987199ms)
+✔ opencode command shows board via ctx.ui.notify when present and stdout fallback when absent (104.5162ms)
+✔ opencode Chief-session gating trusts only explicit live Chief fields, not ended/nextTask/task session ids (6.856233ms)
+✔ opencode Chief-session gating allows matching chief.json and silently no-ops on missing or mismatched chief.json (8.85586ms)
+✔ TUI installer copies its own plugin directory into temp HOME, is idempotent, and installed plugin loads (213.4929ms)
+✔ TUI uninstall removes only its own files and leaves server plugin, unrelated files, and sentinels untouched (215.483452ms)
+✔ TUI installer refuses missing/unsafe targets and modified or foreign files (477.116303ms)
+✔ TUI plugin registers real session.panel/app slots and keymap toggle, auto-opens on session routes (6.124488ms)
+✔ TUI panel renders visible rows in board order as one width-safe line each and handles empty/malformed boards (9.718629ms)
+✔ TUI panel refreshes on board file changes and on session route/session changes (53.771409ms)
+✔ readStatusSnapshot keeps visible rows in board order and formats one safe line per row (13.468261ms)
+✔ missing, empty, deleted-only, malformed, and invalid-config boards are safe (6.224466ms)
+✔ status watcher refreshes on created, replaced, and removed board files and stops on dispose (125.700379ms)
+✔ status watcher retries a missing parent directory and then tracks changes (41.911156ms)
+✔ extractLatestRpivTodoSnapshot picks the newest rpiv-todo-state entry (2.335966ms)
+✔ parsePiSessionJsonl reports malformed lines; extract reports missing snapshot (0.799201ms)
+✔ boardFromPiSnapshot preserves tasks, metadata, and nextId (2.442141ms)
+✔ Pi snapshot validation rejects malformed tasks (0.620967ms)
+✔ excludeDeleted omits tombstones while preserving ids and nextId (1.120442ms)
+✔ restorePiSessionJsonl round-trips board through a Pi-loadable snapshot (2.710808ms)
+✔ restorePiSessionJsonl round-trips a deleted-filtered board with nextId preserved (1.168435ms)
+ℹ tests 41
+ℹ suites 0
+ℹ pass 41
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1267.214348

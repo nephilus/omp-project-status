@@ -1,0 +1,17 @@
+PASS fresh-install
+PASS plugin.setup
+PASS home-route-does-not-open-or-render
+PASS toggle-on-home-toasts-no-open
+PASS session-route-auto-opens
+PASS toggle-close-stays-closed-then-reopens
+PASS session-route-change-reopens
+PASS board-order-one-line-filtering
+PASS narrow-width-truncation-and-reactive-width
+PASS nonmatching-panel-renders-nothing
+PASS board-read-only
+PASS missing-board-safe
+PASS malformed-board-safe
+PASS invalid-config-safe
+PASS refresh-on-board-change
+PASS refresh-on-session-change-without-watcher
+SUMMARY passes=16 failures=0
