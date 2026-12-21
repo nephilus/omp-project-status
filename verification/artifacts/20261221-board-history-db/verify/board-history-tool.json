@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "ts": "2026-12-21T09:36:31.178Z",
+    "row_id": 1,
+    "event": "create",
+    "subject": "verify-project: initial state",
+    "description": "created by real omp extension tool call",
+    "status": "pending",
+    "metadata": "{}"
+  },
+  {
+    "id": 2,
+    "ts": "2026-12-21T09:36:32.552Z",
+    "row_id": 1,
+    "event": "update",
+    "subject": "verify-project: blocked state",
+    "description": "updated by real omp extension tool call",
+    "status": "blocked",
+    "metadata": "{}"
+  },
+  {
+    "id": 3,
+    "ts": "2026-12-21T09:36:33.257Z",
+    "row_id": 1,
+    "event": "delete",
+    "subject": "verify-project: blocked state",
+    "description": "updated by real omp extension tool call",
+    "status": "blocked",
+    "metadata": "{}"
+  }
+]

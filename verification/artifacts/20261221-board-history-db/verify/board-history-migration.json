@@ -1,0 +1,22 @@
+[
+  {
+    "id": 1,
+    "ts": "2026-12-21T09:36:37.178Z",
+    "row_id": 1,
+    "event": "export",
+    "subject": "example: current state",
+    "description": "Waiting on review; next step is to merge after checks pass.",
+    "status": "pending",
+    "metadata": "{\"source\":\"example\"}"
+  },
+  {
+    "id": 2,
+    "ts": "2026-12-21T09:36:37.178Z",
+    "row_id": 2,
+    "event": "export",
+    "subject": "other: queued",
+    "description": "Next step after example lands.",
+    "status": "pending",
+    "metadata": "{}"
+  }
+]

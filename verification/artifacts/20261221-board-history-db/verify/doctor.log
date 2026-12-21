@@ -1,0 +1,41 @@
+run_id=20261221-board-history-db
+root=<owner-home>/Work/omp-project-status
+scratch=/tmp/verify-omp-project-status-20261221-board-history-db
+node=v26.13.1
+omp=/usr/local/bin/omp
+omp_version=omp/19.5.1
+capture_proof=<owner-home>/.agents/pstack/enforce/capture-proof
+PASS doctor.node Node >= 22 (v26.13.1)
+PASS doctor.omp omp runnable at /usr/local/bin/omp
+PASS doctor.capture-proof <owner-home>/.agents/pstack/enforce/capture-proof executable
+PASS doctor.file.package.json exists
+PASS doctor.file.src/board.js exists
+PASS doctor.file.src/board-actions.js exists
+PASS doctor.file.src/board-history.js exists
+PASS doctor.file.src/pi-todo.js exists
+PASS doctor.file.src/extension.js exists
+PASS doctor.file.bin/omp-project-status.mjs exists
+PASS doctor.file.examples/board.example.json exists
+PASS doctor.file.examples/pi-todo-session.example.jsonl exists
+PASS doctor.file.examples/pi-todo-session-deleted.example.jsonl exists
+PASS doctor.file.pilot/stage-chief-profile.mjs exists
+PASS doctor.file.pilot/omp-chief exists
+PASS doctor.file.pilot/AGENTS.omp-chief.overlay.md exists
+PASS doctor.file.README.md exists
+PASS doctor.file.docs/rollout.md exists
+PASS doctor.file.docs/chief-pilot.md exists
+PASS doctor.file.docs/board-authoring-guidance.md exists
+PASS doctor.file..pstack/evidence.yml exists
+PASS doctor.file.enforce/evidence-check.mjs exists
+PASS doctor.file..github/workflows/evidence.yml exists
+PASS doctor.file..github/pull_request_template.md exists
+PASS doctor.file..agents/skills/verify-omp-project-status/SKILL.md exists
+PASS doctor.file..agents/skills/verify-omp-project-status/features/board-history.md exists
+PASS doctor.file..agents/skills/verify-omp-project-status/scripts/rpc-drive.mjs exists
+PASS doctor.evidence-check.exec executable
+PASS doctor.evidence.strict evidence.yml strict true
+PASS doctor.workflow workflow runs evidence-check.mjs
+PASS doctor.no.personal-path src/ and bin/ contain no /home/ path
+PASS doctor.scratch-outside scratch outside repo: /tmp/verify-omp-project-status-20261221-board-history-db
+doctor failed=0
+PASS step:unit-tests exit=0
