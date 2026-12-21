@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-21T04:58:11.313Z",
+  "nextId": 2,
+  "rows": [
+    {
+      "id": 1,
+      "subject": "verify-project: initial state",
+      "status": "pending",
+      "description": "created by real omp extension tool call",
+      "owner": "owner-verify",
+      "metadata": {},
+      "updatedAt": "2026-12-21T04:58:11.313Z"
+    }
+  ]
+}
