@@ -1,0 +1,250 @@
+omp-project-status verification run 20261221-omp-only-split
+captured 2026-12-21T06:44:23Z
+
+== environment / doctor ==
+run_id=20261221-omp-only-split
+root=/var/tmp/omp-worktrees/omp-only-split
+node=v26.13.1
+omp=/usr/local/bin/omp
+omp_version=omp/19.5.1
+capture_proof=<owner-home>/.agents/pstack/enforce/capture-proof
+PASS doctor.node Node >= 22 (v26.13.1)
+PASS doctor.omp omp runnable at /usr/local/bin/omp
+PASS doctor.capture-proof <owner-home>/.agents/pstack/enforce/capture-proof executable
+PASS doctor.evidence.strict evidence.yml strict true
+PASS doctor.workflow workflow runs evidence-check.mjs
+PASS doctor.no.personal-path src/ and bin/ contain no /home/ path
+PASS doctor.scratch-outside scratch outside repo: /tmp/verify-omp-project-status-20261221-omp-only-split
+doctor failed=0
+
+== steps (exit and command) ==
+timestamp	step	exit	command
+2026-12-21T06:44:11Z	unit-tests	0	npm --prefix /var/tmp/omp-worktrees/omp-only-split test
+2026-12-21T06:44:13Z	omp-upsert	0	env -u OPENAI_API_KEY -u ANTHROPIC_API_KEY HOME=/tmp/verify-omp-project-status-2026122...
+2026-12-21T06:44:14Z	omp-list	0	env -u OPENAI_API_KEY -u ANTHROPIC_API_KEY HOME=/tmp/verify-omp-project-status-2026122...
+2026-12-21T06:44:16Z	omp-update	0	env -u OPENAI_API_KEY -u ANTHROPIC_API_KEY HOME=/tmp/verify-omp-project-status-2026122...
+2026-12-21T06:44:16Z	omp-delete	0	env -u OPENAI_API_KEY -u ANTHROPIC_API_KEY HOME=/tmp/verify-omp-project-status-2026122...
+2026-12-21T06:44:17Z	command-board-export	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/command-home node /var...
+2026-12-21T06:44:19Z	rpc-command	0	env -u OPENAI_API_KEY -u ANTHROPIC_API_KEY HOME=/tmp/verify-omp-project-status-2026122...
+2026-12-21T06:44:19Z	migration-export	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/migration/home node /v...
+2026-12-21T06:44:19Z	migration-show	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/migration/home node /v...
+2026-12-21T06:44:19Z	migration-restore	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/migration/home node /v...
+2026-12-21T06:44:19Z	migration-reexport	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/migration/home node /v...
+2026-12-21T06:44:19Z	migration-no-snapshot	1	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/migration/home node /v...
+2026-12-21T06:44:19Z	migration-deleted-lossless	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/migration/home node /v...
+2026-12-21T06:44:20Z	migration-deleted-export	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/migration/home node /v...
+2026-12-21T06:44:20Z	migration-deleted-show	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/migration/home node /v...
+2026-12-21T06:44:20Z	migration-deleted-restore	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/migration/home node /v...
+2026-12-21T06:44:20Z	migration-deleted-reexport	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/migration/home node /v...
+2026-12-21T06:44:20Z	pilot-refuse-no-target	2	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/pilot/untouched-home n...
+2026-12-21T06:44:20Z	pilot-refuse-root	1	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/pilot/untouched-home n...
+2026-12-21T06:44:20Z	pilot-stage	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/pilot/untouched-home n...
+2026-12-21T06:44:20Z	pilot-stage-backup	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/pilot/untouched-home n...
+2026-12-21T06:44:21Z	pilot-stage-idempotent	0	env HOME=/tmp/verify-omp-project-status-20261221-omp-only-split/pilot/untouched-home n...
+2026-12-21T06:44:21Z	pilot-launcher	0	env OMP_CHIEF_OMP_BIN=/tmp/verify-omp-project-status-20261221-omp-only-split/pilot/fak...
+2026-12-21T06:44:22Z	pilot-omp-profile-tool	0	env -u OPENAI_API_KEY -u ANTHROPIC_API_KEY HOME=/tmp/verify-omp-project-status-2026122...
+
+== unit tests (tail) ==
+✔ Pi snapshot validation rejects malformed tasks (0.740244ms)
+✔ excludeDeleted omits tombstones while preserving ids and nextId (1.143194ms)
+✔ restorePiSessionJsonl round-trips board through a Pi-loadable snapshot (2.383937ms)
+✔ restorePiSessionJsonl round-trips a deleted-filtered board with nextId preserved (1.395816ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1601.38447
+
+== key assertions (91 passed, 0 failed) ==
+PASS doctor.node Node >= 22 (v26.13.1)
+PASS doctor.omp omp runnable at /usr/local/bin/omp
+PASS doctor.capture-proof <owner-home>/.agents/pstack/enforce/capture-proof executable
+PASS doctor.evidence.strict evidence.yml strict true
+PASS doctor.workflow workflow runs evidence-check.mjs
+PASS doctor.no.personal-path src/ and bin/ contain no /home/ path
+PASS doctor.scratch-outside scratch outside repo: /tmp/verify-omp-project-status-20261221-omp-only-split
+PASS step:unit-tests exit=0
+PASS tool.step.omp-upsert expected exit 0, got 0
+PASS tool.step.omp-list expected exit 0, got 0
+PASS tool.step.omp-update expected exit 0, got 0
+PASS tool.step.omp-delete expected exit 0, got 0
+PASS tool.upsert.output real omp print output contains extension tool result and mock completion
+PASS tool.list.output real omp list output shows the persisted row
+PASS tool.update.output real omp update output shows edited row
+PASS tool.delete.output real omp delete output shows removed row
+PASS tool.mock.provider.called mock provider received omp toolResult from real tool execution
+PASS tool.upsert.board board-after-upsert.json matches expected canonical row
+PASS tool.update.board board-after-update.json preserves owner and nextId while updating fields
+PASS tool.delete.board board-after-delete.json has no rows and keeps nextId
+PASS tool.file.mode.0600 board file mode 600
+PASS tool.parent.mode.0700 board dir mode 700
+PASS tool.isolated.profile isolated profile state at /tmp/verify-omp-project-status-20261221-omp-only-split/tool-home/.omp/profiles/omp-project-status-verify-tool
+PASS command.step expected rpc-drive exit 0, got 0
+PASS command.registered RPC output names project-status command
+PASS command.notify.output RPC notify event contains rendered board with both rows and board path
+PASS command.prompt.result RPC mode returned prompt_result
+PASS migration.step.migration-export expected exit 0, got 0
+PASS migration.step.migration-show expected exit 0, got 0
+PASS migration.step.migration-restore expected exit 0, got 0
+PASS migration.step.migration-reexport expected exit 0, got 0
+PASS migration.error.step expected exit 1 for empty Pi session, got 1
+PASS migration.export.output export-pi summary reports 2 rows and nextId=3
+PASS migration.show.output show prints both exported rows
+PASS migration.board exported board preserves tasks, metadata, and nextId from latest snapshot
+PASS migration.board.modes exported board file 0600 in new 0700 parent
+PASS migration.restore.output restore-pi summary reports 2 rows and nextId=3
+PASS migration.restore.session restored JSONL has Pi session header and rpiv-todo-state entry
+PASS migration.restore.mode restored session mode 600
+PASS migration.roundtrip.board re-exported board preserves rows and nextId through Pi snapshot round-trip
+PASS migration.error.message empty Pi session error is explicit
+PASS migration.deleted.step.migration-deleted-lossless expected exit 0, got 0
+PASS migration.deleted.step.migration-deleted-export expected exit 0, got 0
+PASS migration.deleted.step.migration-deleted-show expected exit 0, got 0
+PASS migration.deleted.step.migration-deleted-restore expected exit 0, got 0
+PASS migration.deleted.step.migration-deleted-reexport expected exit 0, got 0
+PASS migration.deleted.lossless default export keeps deleted tombstones (4 rows, nextId=18)
+PASS migration.deleted.filtered --exclude-deleted omits tombstones and preserves ids and nextId
+PASS migration.deleted.show show displays only the two live rows
+PASS migration.deleted.restore restore-pi emits only kept rows with nextId 18
+PASS migration.deleted.reexport deleted-filtered board round-trips through restore-pi and re-export
+PASS pilot.step.pilot-stage expected exit 0, got 0
+PASS pilot.step.pilot-stage-backup expected exit 0, got 0
+PASS pilot.step.pilot-stage-idempotent expected exit 0, got 0
+PASS pilot.step.pilot-launcher expected exit 0, got 0
+PASS pilot.step.pilot-omp-profile-tool expected exit 0, got 0
+PASS pilot.refuse.no-target staging without --target-home/--profile-dir must exit 2, got 2
+PASS pilot.refuse.no-target.message refusal names missing explicit target
+PASS pilot.refuse.untouched-home HOME passed to the script stays untouched
+PASS pilot.refuse.root staging --target-home / is refused
+PASS pilot.config.mode config mode 600, agent dir 700
+PASS pilot.config.content config has Chief model, compaction mapping, and memory off without omp reserveTokens trap
+PASS pilot.config.no-worker-extras staged agent dir entries: config.yml
+PASS pilot.backup.made backup file count 1; config restored to desired content
+PASS pilot.idempotent.unchanged second identical staging run reports unchanged
+PASS pilot.launcher.args launcher runs profile chief with NONO_NO_PROXY=1
+PASS pilot.launcher.default-binary launcher defaults to /usr/sbin/omp and passes --profile
+PASS pilot.profile-extension.tool real omp --profile chief discovered extensions/omp-project-status.js and ran project_status
+
+== real omp extension tool call: upsert ==
+Working...
+TOOL_RESULT:
+Created row.
+#1 [pending] verify-project: initial state
+    created by real omp extension tool call
+    Owner: owner-verify
+    Updated: 2026-12-21T06:44:13.644Z
+Board: /tmp/verify-omp-project-status-20261221-omp-only-split/tool-state/board.json (1 row)
+MOCK_DONE
+
+== real omp extension tool call: list ==
+Working...
+TOOL_RESULT:
+Project status board (1 row) - updated 2026-12-21T06:44:13.644Z
+Board: /tmp/verify-omp-project-status-20261221-omp-only-split/tool-state/board.json
+#1 [pending] verify-project: initial state
+    created by real omp extension tool call
+    Owner: owner-verify
+    Updated: 2026-12-21T06:44:13.644Z
+MOCK_DONE
+
+== canonical board JSON after upsert ==
+{
+  "version": 1,
+  "updatedAt": "2026-12-21T06:44:13.644Z",
+  "nextId": 2,
+  "rows": [
+    {
+      "id": 1,
+      "subject": "verify-project: initial state",
+      "status": "pending",
+      "description": "created by real omp extension tool call",
+      "owner": "owner-verify",
+      "metadata": {},
+      "updatedAt": "2026-12-21T06:44:13.644Z"
+    }
+  ]
+}
+
+== real omp RPC /project-status ==
+registered command: /project-status - Show the static project status board
+Project status board (2 rows) - updated 2026-12-21T06:44:17.280Z
+Board: /tmp/verify-omp-project-status-20261221-omp-only-split/command-state/command-board.json
+#1 [pending] example: current state
+    Waiting on review; next step is to merge after checks pass.
+    Updated: 2026-12-20T00:02:00.000Z
+#2 [pending] other: queued
+    Next step after example lands.
+    Owner: team
+    Updated: 2026-12-20T00:02:00.000Z
+prompt_result: {"type":"prompt_result","agentInvoked":false,"status":"completed","sessionSettled":true}
+
+== migration CLI ==
+Exported 2 rows from /var/tmp/omp-worktrees/omp-only-split/examples/pi-todo-session.example.jsonl to /tmp/verify-omp-project-status-20261221-omp-only-split/migration/mig-state/board.json (nextId=3)
+Project status board (2 rows) - updated 2026-12-21T06:44:19.321Z
+Board: /tmp/verify-omp-project-status-20261221-omp-only-split/migration/mig-state/board.json
+#1 [pending] example: current state
+    Waiting on review; next step is to merge after checks pass.
+    Updated: 2026-12-20T00:02:00.000Z
+#2 [pending] other: queued
+    Next step after example lands.
+    Owner: team
+    Updated: 2026-12-20T00:02:00.000Z
+Restored 2 rows from /tmp/verify-omp-project-status-20261221-omp-only-split/migration/mig-state/board.json to /tmp/verify-omp-project-status-20261221-omp-only-split/migration/pi-restored.jsonl as a Pi session snapshot (nextId=3)
+
+== migration --exclude-deleted (tombstone drop, ids/nextId kept) ==
+Exported 4 rows from /var/tmp/omp-worktrees/omp-only-split/examples/pi-todo-session-deleted.example.jsonl to /tmp/verify-omp-project-status-20261221-omp-only-split/migration/deleted-lossless/board.json (nextId=18)
+Exported 2 rows from /var/tmp/omp-worktrees/omp-only-split/examples/pi-todo-session-deleted.example.jsonl to /tmp/verify-omp-project-status-20261221-omp-only-split/migration/deleted-filtered/board.json (nextId=18)
+Project status board (2 rows) - updated 2026-12-21T06:44:20.010Z
+Board: /tmp/verify-omp-project-status-20261221-omp-only-split/migration/deleted-filtered/board.json
+#1 [pending] example: current state
+    Live standing row.
+    Updated: 2026-12-20T00:02:00.000Z
+#2 [pending] other: queued
+    Second live row.
+    Owner: team
+    Updated: 2026-12-20T00:02:00.000Z
+
+== restored Pi session entry (truncated) ==
+{"type":"custom","id":"f009b966","parentId":null,"timestamp":"2026-12-21T06:44:19.572Z","customType":"rpiv-todo-state","data":{"action":"restore","params":{},"tasks":[{"id":1,"subject":"example: current state","status":"pending","description":"Waiting on review; next step is to merge after checks pass.","owner":"","metadata":{"source":"example"}},{"id":2,"su
+
+== pilot staging (isolated temp HOME) ==
+error: Refusing to write without --target-home or --profile-dir
+
+error: Refusing to stage a profile with --target-home /
+created /tmp/verify-omp-project-status-20261221-omp-only-split/pilot/home/.omp/profiles/chief/agent/config.yml
+profile_dir=/tmp/verify-omp-project-status-20261221-omp-only-split/pilot/home/.omp/profiles/chief/agent
+backed up /tmp/verify-omp-project-status-20261221-omp-only-split/pilot/home/.omp/profiles/chief/agent/config.yml -> /tmp/verify-omp-project-status-20261221-omp-only-split/pilot/home/.omp/profiles/chief/agent/config.yml.bak-20261221T064420Z
+wrote /tmp/verify-omp-project-status-20261221-omp-only-split/pilot/home/.omp/profiles/chief/agent/config.yml
+profile_dir=/tmp/verify-omp-project-status-20261221-omp-only-split/pilot/home/.omp/profiles/chief/agent
+unchanged /tmp/verify-omp-project-status-20261221-omp-only-split/pilot/home/.omp/profiles/chief/agent/config.yml
+profile_dir=/tmp/verify-omp-project-status-20261221-omp-only-split/pilot/home/.omp/profiles/chief/agent
+argv=--profile chief --version
+NONO_NO_PROXY=1
+
+== staged chief profile config ==
+# omp Chief pilot profile skeleton staged by omp-project-status/pilot/stage-chief-profile.mjs
+modelRoles:
+  default: litellm/deepseek-flash:high
+compaction:
+  enabled: true
+  thresholdTokens: 225000
+  keepRecentTokens: 20000
+  autoContinue: false
+  asyncEnabled: false
+  idleEnabled: false
+  midTurnEnabled: true
+memory:
+  backend: off
+
+== real omp profile extension discovery ==
+Working...
+TOOL_RESULT:
+Created row.
+#1 [pending] pilot-profile: ready
+    auto-loaded from chief profile extensions
+    Updated: 2026-12-21T06:44:22.778Z
+Board: /tmp/verify-omp-project-status-20261221-omp-only-split/pilot/state/board.json (1 row)
+MOCK_DONE

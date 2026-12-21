@@ -1,0 +1,9 @@
+Project status board (2 rows) - updated 2026-12-21T05:38:10.119Z
+Board: /tmp/verify-omp-project-status-20261221-board-authoring-guidance/migration/deleted-filtered/board.json
+#1 [pending] example: current state
+    Live standing row.
+    Updated: 2026-12-20T00:02:00.000Z
+#2 [pending] other: queued
+    Second live row.
+    Owner: team
+    Updated: 2026-12-20T00:02:00.000Z
