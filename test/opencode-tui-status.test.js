@@ -5,9 +5,14 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   MIN_CONTENT_WIDTH,
+  TONE_GLYPHS,
+  buildPanelModel,
   compactSubject,
   contentWidth,
+  deriveTone,
+  parseProjectSubject,
   readStatusSnapshot,
+  resolveThemePalette,
   sameSnapshot,
   startStatusWatcher,
   statusLines,
@@ -81,11 +86,23 @@ test("readStatusSnapshot keeps visible rows in board order and formats one safe 
     assert.deepEqual(
       statusLines(snapshot, 80),
       [
-        "alpha: pending",
+        "! alpha: pending",
         "",
-        "gamma: active with newline",
+        "● gamma: active with newline",
         "",
-        "zeta: in progress",
+        "● zeta: in progress",
+      ],
+    );
+    const panel = buildPanelModel(snapshot, 42);
+    assert.equal(panel.header, "Project status · 3");
+    assert.equal(panel.divider, "─".repeat(40));
+    assert.equal(panel.count, 3);
+    assert.deepEqual(
+      panel.blocks.map((block) => [block.tone, block.glyph, block.name, block.detail]),
+      [
+        ["warning", "!", "alpha", "pending"],
+        ["active", "●", "gamma", "active with newline"],
+        ["active", "●", "zeta", "in progress"],
       ],
     );
     assert.deepEqual(
@@ -99,17 +116,22 @@ test("readStatusSnapshot keeps visible rows in board order and formats one safe 
 
     const narrow = statusLines(snapshot, 12);
     assert.deepEqual(narrow, [
-      "alpha:",
-      "pending",
+      "! alpha:",
+      "  pending",
       "",
-      "gamma:",
-      "active",
-      "with",
-      "newline",
+      "● gamma:",
+      "  active",
+      "  with",
+      "  newline",
       "",
-      "zeta: in",
-      "progress",
+      "● zeta: in",
+      "  progress",
     ]);
+    assert.ok(
+      narrow
+        .filter((line) => line && line.trim().length > 0)
+        .every((line) => line.startsWith("! ") || line.startsWith("● ") || line.startsWith("  ")),
+    );
     assert.ok(narrow.every((line) => Array.from(line).length <= contentWidth(12)));
     assert.ok(narrow.every((line) => !line.endsWith("…")));
     assert.ok(narrow.every((line) => line === line.trimEnd()));
@@ -278,8 +300,16 @@ test("narrow widths use a sane minimum and do not loop or lose content", () => {
   assert.ok(narrow.every((line) => line === line.trimEnd()));
   const blocks = narrow.join("\n").split("\n\n");
   assert.equal(blocks.length, 2);
-  assert.equal(blocks[0].replace(/\s+/g, ""), "alpha:pending");
-  assert.equal(blocks[1].replace(/\s+/g, ""), "supercalifragilisticword");
+  const contentOf = (block) =>
+    block
+      .split("\n")
+      .map((line) => line.slice(2))
+      .join("")
+      .replace(/\s+/g, "");
+  assert.equal(contentOf(blocks[0]), "alpha:pending");
+  assert.equal(contentOf(blocks[1]), "supercalifragilisticword");
+  assert.ok(blocks[0].startsWith("! "));
+  assert.ok(blocks[1].startsWith("● "));
 });
 
 test("status watcher refreshes on created, replaced, and removed board files and stops on dispose", async () => {
@@ -358,4 +388,169 @@ test("status watcher retries a missing parent directory and then tracks changes"
     if (stop) stop();
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("tone derivation follows error > warning > success > active > neutral with real board subjects", () => {
+  assert.equal(
+    deriveTone("Portstamp: idle; main 34c42bc; PR #16 merged; verifier PASS; CI green", "active"),
+    "success",
+  );
+  assert.equal(deriveTone("pstack-setup: awaits approval", "pending"), "warning");
+  assert.equal(deriveTone("Reminders: active", "active"), "active");
+  assert.equal(deriveTone("Dctlab: blockers parked", "pending"), "warning");
+  assert.equal(deriveTone("Injection Sentinel: PASS/merged/green", "active"), "success");
+  assert.equal(deriveTone("Chief runtime: merged+live", "active"), "success");
+
+  assert.equal(deriveTone("build: failing tests", "active"), "error");
+  assert.equal(deriveTone("CI: red", "active"), "error");
+  assert.equal(deriveTone("task: blocked on review", "active"), "error");
+  assert.equal(deriveTone("plain subject", "blocked"), "error");
+  assert.equal(deriveTone("task: not verified", "active"), "warning");
+  assert.equal(deriveTone("task: not met", "active"), "warning");
+  assert.equal(deriveTone("task: follow-up", "active"), "warning");
+  assert.equal(deriveTone("task: deferred", "active"), "warning");
+  assert.equal(deriveTone("task: open question", "active"), "warning");
+  assert.equal(deriveTone("task: warning", "active"), "warning");
+  assert.equal(deriveTone("task: running", "active"), "active");
+  assert.equal(deriveTone("task: working", "active"), "active");
+  assert.equal(deriveTone("task: building", "active"), "active");
+  assert.equal(deriveTone("task: verifier queued", "active"), "active");
+  assert.equal(deriveTone("task: in progress", "active"), "active");
+  assert.equal(deriveTone("task: scheduled", "pending"), "active");
+  assert.equal(deriveTone("task: started", "active"), "active");
+  assert.equal(deriveTone("plain subject", "pending"), "warning");
+  assert.equal(deriveTone("plain subject", "active"), "active");
+  assert.equal(deriveTone("plain subject", "watching"), "neutral");
+  assert.equal(deriveTone("plain subject", "pending"), "warning");
+  assert.deepEqual(TONE_GLYPHS, {
+    error: "✗",
+    warning: "!",
+    success: "✓",
+    active: "●",
+    neutral: "○",
+  });
+  assert.equal(deriveTone("blockers parked", "pending"), "warning");
+});
+
+test("project subject parsing keeps every word and styles the name before the first colon", () => {
+  assert.deepEqual(parseProjectSubject("Portstamp: idle; main 34c42bc;"), {
+    subject: "Portstamp: idle; main 34c42bc;",
+    name: "Portstamp",
+    detail: "idle; main 34c42bc;",
+    displayText: "Portstamp: idle; main 34c42bc;",
+  });
+  assert.deepEqual(parseProjectSubject("Chief runtime: merged+live"), {
+    subject: "Chief runtime: merged+live",
+    name: "Chief runtime",
+    detail: "merged+live",
+    displayText: "Chief runtime: merged+live",
+  });
+  assert.deepEqual(parseProjectSubject("Single token subject"), {
+    subject: "Single token subject",
+    name: "Single token subject",
+    detail: "",
+    displayText: "Single token subject",
+  });
+  assert.equal(parseProjectSubject("").displayText, "(untitled)");
+});
+
+test("panel model styles role segments with hanging indent and wraps without losing subject words", () => {
+  const snapshot = {
+    kind: "rows",
+    rows: [
+      {
+        id: 1,
+        subject: "Portstamp: idle; main 34c42bc; PR #16 merged; verifier PASS;",
+        status: "active",
+      },
+      { id: 2, subject: "Dctlab: blockers parked", status: "pending" },
+    ],
+  };
+  const model = buildPanelModel(snapshot, 42);
+  assert.equal(model.header, "Project status · 2");
+  assert.equal(model.divider, "─".repeat(40));
+  assert.equal(model.blocks.length, 2);
+  const portstamp = model.blocks[0];
+  assert.equal(portstamp.tone, "success");
+  assert.equal(portstamp.glyph, "✓");
+  assert.deepEqual(
+    portstamp.lines.map((line) => line.text),
+    ["✓ Portstamp: idle; main 34c42bc; PR #16", "  merged; verifier PASS;"],
+  );
+  assert.deepEqual(portstamp.lines[0].segments, [
+    { role: "glyph", text: "✓" },
+    { role: "space", text: " " },
+    { role: "name", text: "Portstamp:" },
+    { role: "detail", text: " idle; main 34c42bc; PR #16" },
+  ]);
+  assert.deepEqual(portstamp.lines[1].segments, [
+    { role: "indent", text: "  " },
+    { role: "detail", text: "merged; verifier PASS;" },
+  ]);
+  assert.equal(portstamp.lines[0].segments.map((s) => s.text).join("").trimEnd(), portstamp.lines[0].text);
+  assert.ok(portstamp.lines.every((line) => Array.from(line.text).length <= model.width));
+  const dctlab = model.blocks[1];
+  assert.equal(dctlab.tone, "warning");
+  assert.equal(dctlab.glyph, "!");
+  assert.equal(dctlab.lines[0].text, "! Dctlab: blockers parked");
+  assert.ok(dctlab.lines[0].segments.some((s) => s.role === "name" && s.text === "Dctlab:"));
+});
+
+test("theme palette resolves OpenCode semantic tokens and safely falls back when missing or partial", () => {
+  const theme = {
+    hue: {
+      accent: { 200: "#82b4fb" },
+      interactive: { 200: "#82b4fb" },
+      cyan: { 200: "#68d0dd" },
+    },
+    text: {
+      base: "#e0e0e1",
+      muted: "#9398a2",
+      faint: "#666666",
+      action: { primary: { focused: "#82b4fb" } },
+      feedback: {
+        error: { base: "#e8828b" },
+        warning: { base: "#f5a742" },
+        success: { base: "#aad482" },
+        info: { base: "#68d0dd" },
+      },
+    },
+    border: { base: "#393f4a" },
+  };
+  assert.deepEqual(resolveThemePalette(theme), {
+    header: "#82b4fb",
+    divider: "#393f4a",
+    name: "#e0e0e1",
+    detail: "#9398a2",
+    tones: {
+      error: "#e8828b",
+      warning: "#f5a742",
+      success: "#aad482",
+      active: "#68d0dd",
+      neutral: "#9398a2",
+    },
+  });
+  const missing = resolveThemePalette(undefined);
+  assert.deepEqual(missing, {
+    header: undefined,
+    divider: undefined,
+    name: undefined,
+    detail: undefined,
+    tones: {
+      error: undefined,
+      warning: undefined,
+      success: undefined,
+      active: undefined,
+      neutral: undefined,
+    },
+  });
+  assert.deepEqual(resolveThemePalette({}), missing);
+  const partial = resolveThemePalette({
+    colors: { success: "#123456" },
+    text: { base: 42, muted: "  " },
+    hue: { accent: [] },
+  });
+  assert.equal(partial.tones.success, "#123456");
+  assert.equal(partial.name, undefined);
+  assert.equal(partial.header, undefined);
 });

@@ -1,0 +1,44 @@
+== bundled OpenCode binary ==
+-rwxr-xr-x 1 root root 274344112 Dec 10 05:40 /usr/lib/opencode/opencode
+68a16c6e3c1ee6d1872bfdc8d5f42aeedfed863cfff3fc4a69e895678d9e025b  /usr/lib/opencode/opencode
+opencode v2.5.1
+opencode_version_exit=0
+
+== literal token/prop presence in bundled binary (independent grep -aobF) ==
+text.base                        count=256   first=123758049:text.base
+text.muted                       count=391   first=123758097:text.muted
+text.faint                       count=6     first=123768101:text.faint
+text.feedback                    count=143   first=123768781:text.feedback
+text.action.primary              count=55    first=123768121:text.action.primary
+border.base                      count=24    first=183915943:border.base
+hue.accent                       count=23    first=123758265:hue.accent
+hue.cyan                         count=6     first=123758177:hue.cyan
+hue.interactive                  count=42    first=123758069:hue.interactive
+background.raised                count=109   first=123758289:background.raised
+context.theme                    count=54    first=186337776:context.theme
+context.theme.surface            count=2     first=186378501:context.theme.surface
+n("b")                           count=9     first=184140986:n("b")
+n("span")                        count=119   first=174133568:n("span")
+n("box")                         count=660   first=173349580:n("box")
+n("text")                        count=598   first=174121427:n("text")
+wrapMode                         count=298   first=123103328:wrapMode
+attributes                       count=601   first=312799:attributes
+TextAttributes                   count=4     first=124517652:TextAttributes
+@opentui/solid/jsx-runtime       count=2     first=123120712:@opentui/solid/jsx-runtime
+Plugin.define                    count=0     first=
+
+== extracted theme schema snippet (offset 173957000, 700 bytes) ==
+-- theme_schema @ 173957000 --
+r(u),$selected:r(u),$disabled:r(u)}),Ke=e({primary:r(G),secondary:r(G),destructive:r(G)}),_=e({base:r(u),muted:r(u)}),U=e({base:r(u)}),dt=e({base:r(u),muted:r(u),faint:r(u),selection:r(u),action:r(Ke),formfield:r(G),feedback:r(e({error:r(_),warning:r(_),success:r(_),info:r(_)}))}),nt=e({base:r(u),selection:r(u),raised:r(e({base:r(u),high:r(u),max:r(u)})),action:r(Ke),formfield:r(G),feedback:r(e({error:r(U),warning:r(U),success:r(U),info:r(U)}))}),se=J(["comment","keyword","function","variable","string","number","type","operator","punctuation"]),ze=V(se,hH(ee)),me=J(["text","heading","link","linkText","code","blockQuote","emphasis","strong","horizontalRule","listItem","listEnumeration","image","imageText","codeBlock"]),Qe=V(me,hH(ee)),it=e({text:r(e({added:r(u),removed:r(u),context:r(u),hunkHeader:r(u)})),background:r(e({added:r(u),removed:r(u),context:r(u)})),highlight:r(e({added:r(u),removed:r(u)})),lineNumber:r(e({text:r(u),background:r(e({added:r(u),removed:r(u)}))}))}),qe=e({text:r
+-- theme_defaults @ 173961000 --
+ground)}}function N(...a){return a.reduce((d,n)=>{if(!Je(n))return d;return Object.entries(n).reduce((i,[o,g])=>{if(g===void 0)return i;return{...i,[o]:Je(g)?N(i[o],g):g}},d)},{})}function ht(a){if(!a)return;return{...a,muted:a.muted??(a.base?"$text.base":void 0),faint:a.faint??(a.muted||a.base?"$text.muted":void 0),selection:a.selection??(a.base?"$text.action.primary.$focused":void 0),action:Xe(a.action,"text.action"),formfield:Ue(a.formfield,"text.formfield"),feedback:a.feedback?Object.fromEntries(Object.entries(a.feedback).map(([d,n])=>[d,{...n,muted:n.muted??(n.base?`$text.feedback.${d}.base`:void 0)}])):void 0}}function ft(a){if(!a)return;return{...a,selection:a.selection??(a.base?"$background.action.primary.$focused":void 0),action:Xe(a.action,"background.action"),formfield:Ue(a.formfield,"background.formfield")}}function Ue(a,d){if(!a?.base)return a;return{...a,...Object.fromEntri
+-- builtin_b_span_text_usage @ 184140900 --
+,{get each(){return l()},children:(p)=>(()=>{var v=n("box"),y=n("text"),b=n("text"),S=n("b"),k=X(" "),T=n("span");return D(v,y),D(v,b),H(v,"flexDirection","row"),H(v,"gap",1),D(y,X("\u2022")),H(y,"flexShrink",0),D(b,S),D(b,k),D(b,T),H(b,"wrapMode","word"),I(S,()=>p.name),I(T,A(Lo,{get fallback(){return p.status.status},get children(){return[A(Lt,{get when(){return p.status.status==="connected"},children:"Connected"}),A(Lt,{get when(){return Y(()=>p.status.status==="failed")()&&p.status},children:(M)=>M().error}),A(Lt,{get when(){return p.status.status==="disabled"},children:"Disabled in configuration"}),A(Lt,{get when(){return Y(()=>p.status.status==="needs_auth")()&&p.status},children:(M)=>`Needs authentication: ${M().error}`})]}})),g((M)=>{var j={fg:c(p.status.status)},U=a.text.base,N={fg:a.text.muted};return j!==M.e&&(M.e=H(y,"style",j,M.e)),U!==M.t&&(M.t=H(b,"fg",U,M.t)),N!==M.a&&(M.
+-- builtin_context_theme_surface @ 186337700 --
+urn[(()=>{var c=n("span");return D(c,X("\u2299 ")),g((l)=>H(c,"style",{fg:e.context.theme.text.feedback.error.base},l)),c})(),Y(()=>i())," MCP failed"]}}),A(Lt,{when:!0,get children(){return[(()=>{var c=n("span"),l=X("\u2299 ");return D(c,l),g((f)=>H(c,"style",{fg:a()>0?e.context.theme.text.feedback.success.base:e.context.theme.text.muted},f)),c})(),Y(()=>a())," MCP"]}})]}})),I(s,A(w,{get when(){return r().mcpCommand},get children(){var c=n("text");return D(c,X("/mcps")),g((l)=>H(c,"fg",e.context.theme.text.muted,l)),c}}),null),g((c)=>H(u,"fg",e.context.theme.text.base,c)),s}})}function Ol(e){let t=Qt(),r=B(()=>yo(t().width)),o=vu(),i=B(()=>o.list().filter((a)=>a.status==="failed").length+o.server().filter((a)=>a.state.status==="failed").length);return A(w,{get when(){return i()},get children(){var a=n("box"),s=n("text"),u=n("span"),c=X("
+-- plugin_define_identity @ 174648700 --
+e
+import{y}from"/$bunfs/root/chunk-35e9fh04.js";var xrH={};y(xrH,{define:()=>Sd});function Sd(e){return e}
+export{Sd,xrH};
+.// @bun @bytecode
+import"/$bunfs/root/chunk-1qqatf71.js";import{Fj,PrH}from"/$bunfs/root/chunk-cpbme1tb.js";import{xrH}from"/$

@@ -933,6 +933,7 @@ function checkOpencodeTui() {
       /KEYMAP mode=global command=opencode-project-status\.toggle bind=<leader>d palette=true/.test(
         driveLog,
       ) &&
+      /MISSING_THEME_OK=true/.test(driveLog) &&
       /DRIVE_OK/.test(driveLog),
     "installed TUI plugin registered session.panel/app slots and toggle keymap command through fake TUI host",
   );
@@ -946,15 +947,32 @@ function checkOpencodeTui() {
     "panel did not auto-open on home, auto-opened on session route, toggled close/open, and reopened on route change",
   );
   const panelText = driveJson("PANEL_TEXT_JSON");
+  const divider42 = "─".repeat(40);
+  const divider10 = "─".repeat(10);
   const expectedPanelText = [
-    "Project status",
+    "Project status · 9",
+    divider42,
     "",
-    "verify-tui: pending row",
+    "✓ Portstamp: idle; main 34c42bc; PR #16",
+    "  merged; verifier PASS; CI green",
     "",
-    "verify-tui: active row with a longer",
-    "subject that wraps cleanly across lines",
+    "! pstack-setup: awaits approval",
     "",
-    "verify-tui: blocked row",
+    "● Reminders: active",
+    "",
+    "! Dctlab: blockers parked",
+    "",
+    "✓ Injection Sentinel: PASS/merged/green",
+    "",
+    "✓ Chief runtime: merged+live",
+    "",
+    "● verify-tui: active row with a longer",
+    "  subject that wraps cleanly across",
+    "  lines",
+    "",
+    "✗ verify-tui: blocked row",
+    "",
+    "○ plain: subject",
   ];
   const cleanLines = (lines) =>
     Array.isArray(lines) &&
@@ -967,60 +985,151 @@ function checkOpencodeTui() {
     );
   const cleanSpacing = (lines) =>
     Array.isArray(lines) &&
-    lines.length >= 3 &&
+    lines.length >= 4 &&
     typeof lines[0] === "string" &&
     lines[0].length > 0 &&
-    lines[1] === "" &&
+    /^─+$/.test(lines[1]) &&
+    lines[2] === "" &&
     lines.at(-1) !== "" &&
     !lines.some((line, index) => line === "" && lines[index + 1] === "");
+  const rowMarkersClean = (lines) =>
+    Array.isArray(lines) &&
+    lines
+      .slice(3)
+      .every(
+        (line) =>
+          line === "" || line.startsWith("  ") || /^[✓!✗●○] /.test(line),
+      );
   check(
     "opencode-tui.panel.render",
     JSON.stringify(panelText) === JSON.stringify(expectedPanelText) &&
       cleanLines(panelText) &&
-      cleanSpacing(panelText),
-    "panel rendered wrapped visible rows in board order, collapsed newlines, excluded deleted/archived rows, and separated heading/projects with single blank lines",
+      cleanSpacing(panelText) &&
+      rowMarkersClean(panelText) &&
+      /^STYLE_THEME header=#82b4fb divider=#393f4a name=#e0e0e1 detail=#9398a2 success=#aad482 warning=#f5a742 active=#68d0dd error=#e8828b neutral=#9398a2$/m.test(
+        driveLog,
+      ),
+    "panel rendered styled header/count/divider and glyph-marked wrapped rows in board order, collapsed newlines, excluded deleted/archived rows, and separated heading/projects with single blank lines",
+  );
+  const style = driveJson("PANEL_STYLE_JSON");
+  check(
+    "opencode-tui.panel.style",
+    style &&
+      style.headerFg === "#82b4fb" &&
+      style.headerBold === true &&
+      style.dividerFg === "#393f4a" &&
+      style.dividerWidth === 40 &&
+      style.firstRow?.glyphFg === "#aad482" &&
+      style.firstRow?.nameBold === true &&
+      style.firstRow?.nameFg === "#e0e0e1" &&
+      style.firstRow?.detailFg === "#9398a2" &&
+      style.continuationIndent === 2 &&
+      style.glyphs?.success === "✓" &&
+      style.glyphs?.warning === "!" &&
+      style.glyphs?.active === "●" &&
+      style.glyphs?.error === "✗" &&
+      style.glyphs?.neutral === "○" &&
+      /^STYLE_ROLES header=accent\+bold divider=border\+bold text glyph=tone\+bold name=base\+bold detail=muted continuation=2-space-indent$/m.test(
+        driveLog,
+      ),
+    "styled JSX tree used host theme tokens for accent header, border divider, tone glyphs, bold names, and muted wrapped detail with hanging indent",
+  );
+  check(
+    "opencode-tui.panel.theme.fallback",
+    /^MISSING_THEME_OK=true$/m.test(driveLog) &&
+      JSON.stringify(driveJson("MISSING_THEME_COLORS_JSON")) === "[]" &&
+      JSON.stringify(driveJson("MISSING_THEME_TEXT_JSON")) === JSON.stringify(panelText),
+    "missing theme rendered the same glyph/bold hierarchy without hardcoded colors",
   );
   check(
     "opencode-tui.panel.wrap.spacing",
     /^PANEL_RENDER_BEGIN width=42$/m.test(driveLog) &&
       /^PANEL_RENDER_END$/m.test(driveLog) &&
-      /^verify-tui: active row with a longer$/m.test(driveLog) &&
-      /^subject that wraps cleanly across lines$/m.test(driveLog) &&
-      panelText[2] === "verify-tui: pending row" &&
-      panelText[3] === "" &&
-      panelText[4] === "verify-tui: active row with a longer",
-    "fake-host drive printed a wrapped multi-line project block with blank separator lines to the visual proof log",
+      /^✓ Portstamp: idle; main 34c42bc; PR #16$/m.test(driveLog) &&
+      /^  merged; verifier PASS; CI green$/m.test(driveLog) &&
+      /^● verify-tui: active row with a longer$/m.test(driveLog) &&
+      /^  subject that wraps cleanly across$/m.test(driveLog) &&
+      /^  lines$/m.test(driveLog) &&
+      panelText[3] === "✓ Portstamp: idle; main 34c42bc; PR #16" &&
+      panelText[4] === "  merged; verifier PASS; CI green" &&
+      panelText[6] === "! pstack-setup: awaits approval",
+    "fake-host drive printed wrapped multi-line project blocks with hanging indent, tone glyphs, and blank separator lines to the visual proof log",
   );
   const narrowText = driveJson("NARROW_TEXT_JSON");
   const expectedNarrowText = [
     "Project s…",
+    divider10,
     "",
-    "verify-tui",
-    ": pending",
-    "row",
+    "✓ Portstam",
+    "  p: idle;",
+    "  main",
+    "  34c42bc;",
+    "  PR #16",
+    "  merged;",
+    "  verifier",
+    "  PASS; CI",
+    "  green",
     "",
-    "verify-tui",
-    ": active",
-    "row with a",
-    "longer",
-    "subject",
-    "that wraps",
-    "cleanly",
-    "across",
-    "lines",
+    "! pstack-s",
+    "  etup:",
+    "  awaits",
+    "  approval",
     "",
-    "verify-tui",
-    ": blocked",
-    "row",
+    "● Reminder",
+    "  s:",
+    "  active",
+    "",
+    "! Dctlab:",
+    "  blockers",
+    "  parked",
+    "",
+    "✓ Injectio",
+    "  n",
+    "  Sentinel",
+    "  :",
+    "  PASS/mer",
+    "  ged/gree",
+    "  n",
+    "",
+    "✓ Chief",
+    "  runtime:",
+    "  merged+l",
+    "  ive",
+    "",
+    "● verify-t",
+    "  ui:",
+    "  active",
+    "  row with",
+    "  a longer",
+    "  subject",
+    "  that",
+    "  wraps",
+    "  cleanly",
+    "  across",
+    "  lines",
+    "",
+    "✗ verify-t",
+    "  ui:",
+    "  blocked",
+    "  row",
+    "",
+    "○ plain:",
+    "  subject",
   ];
   const narrowBlocks =
-    Array.isArray(narrowText) && narrowText.length > 2
-      ? narrowText.slice(2).join("\n").split("\n\n")
+    Array.isArray(narrowText) && narrowText.length > 3
+      ? narrowText.slice(3).join("\n").split("\n\n")
       : [];
   const narrowSubjects = [
-    "verify-tui: pending row",
+    "Portstamp: idle; main 34c42bc; PR #16 merged; verifier PASS; CI green",
+    "pstack-setup: awaits approval",
+    "Reminders: active",
+    "Dctlab: blockers parked",
+    "Injection Sentinel: PASS/merged/green",
+    "Chief runtime: merged+live",
     "verify-tui: active row with a longer subject that wraps cleanly across lines",
     "verify-tui: blocked row",
+    "plain: subject",
   ];
   const narrowMatch = /^NARROW_MAX=(\d+)$/m.exec(driveLog);
   check(
@@ -1028,15 +1137,21 @@ function checkOpencodeTui() {
     Array.isArray(narrowText) &&
       JSON.stringify(narrowText) === JSON.stringify(expectedNarrowText) &&
       narrowText.every((line) => Array.from(line).length <= 10) &&
+      narrowText[1] === divider10 &&
       cleanLines(narrowText) &&
       cleanSpacing(narrowText) &&
-      narrowText.slice(2).every((line) => !line.endsWith("…")) &&
-      narrowBlocks.length === 3 &&
+      rowMarkersClean(narrowText) &&
+      narrowText.slice(3).every((line) => !line.endsWith("…")) &&
+      narrowBlocks.length === narrowSubjects.length &&
       narrowBlocks.every(
         (block, index) =>
           block.length > 0 &&
           block.split("\n").every((line) => line.length > 0) &&
-          block.replace(/\s+/g, "") === narrowSubjects[index].replace(/\s+/g, ""),
+          block
+            .split("\n")
+            .map((line) => line.slice(2))
+            .join(" ")
+            .replace(/\s+/g, "") === narrowSubjects[index].replace(/\s+/g, ""),
       ) &&
       /^NARROW_RENDER_BEGIN width=12$/m.test(driveLog) &&
       /^NARROW_RENDER_END$/m.test(driveLog) &&
@@ -1044,15 +1159,21 @@ function checkOpencodeTui() {
       Number(narrowMatch[1]) <= 10 &&
       /^REWIDEN_MATCH=true$/m.test(driveLog) &&
       JSON.stringify(driveJson("OTHER_PANEL_TEXT_JSON")) === "[]",
-    "narrow width re-wrapped every row within content width without truncation or content loss, widened back reactively, and another plugin's panel rendered nothing",
+    "narrow width re-wrapped every row within content width with hanging indent and no truncation/content loss, widened back reactively, and another plugin's panel rendered nothing",
   );
   check(
     "opencode-tui.panel.empty.malformed",
     JSON.stringify(driveJson("MISSING_TEXT_JSON")) ===
-      JSON.stringify(["Project status", "", "No active rows."]) &&
+      JSON.stringify([
+        "Project status · 0",
+        divider42,
+        "",
+        "No active rows.",
+      ]) &&
       JSON.stringify(driveJson("MALFORMED_TEXT_JSON")) ===
         JSON.stringify([
-          "Project status",
+          "Project status · 0",
+          divider42,
           "",
           "Project status unavailable",
           "Board file is malformed.",
@@ -1060,20 +1181,42 @@ function checkOpencodeTui() {
       cleanSpacing(driveJson("MISSING_TEXT_JSON")) &&
       cleanSpacing(driveJson("MALFORMED_TEXT_JSON")) &&
       cleanLines(driveJson("MALFORMED_TEXT_JSON")),
-    "missing board showed safe empty view and malformed board showed safe unavailable view with heading spacing and no trailing spaces",
+    "missing board showed safe empty view and malformed board showed safe unavailable view with header/count/divider spacing and no trailing spaces",
   );
   check(
     "opencode-tui.panel.refresh",
     JSON.stringify(driveJson("REFRESH_BEFORE_JSON")) ===
-      JSON.stringify(["Project status", "", "refresh: before"]) &&
+      JSON.stringify([
+        "Project status · 1",
+        divider42,
+        "",
+        "! refresh: before",
+      ]) &&
       JSON.stringify(driveJson("REFRESH_AFTER_JSON")) ===
-        JSON.stringify(["Project status", "", "refresh: after", "", "refresh: added"]) &&
+        JSON.stringify([
+          "Project status · 2",
+          divider42,
+          "",
+          "● refresh: after",
+          "",
+          "! refresh: added",
+        ]) &&
       JSON.stringify(driveJson("SESSION_REFRESH_BEFORE_JSON")) ===
-        JSON.stringify(["Project status", "", "session: before"]) &&
+        JSON.stringify([
+          "Project status · 1",
+          divider42,
+          "",
+          "! session: before",
+        ]) &&
       JSON.stringify(driveJson("SESSION_REFRESH_AFTER_JSON")) ===
-        JSON.stringify(["Project status", "", "session: after"]) &&
+        JSON.stringify([
+          "Project status · 1",
+          divider42,
+          "",
+          "! session: after",
+        ]) &&
       cleanSpacing(driveJson("REFRESH_AFTER_JSON")),
-    "mounted panel refreshed reactively on board file change and on session route change with project block spacing",
+    "mounted panel refreshed reactively on board file change and on session route change with styled header and project block spacing",
   );
   check(
     "opencode-tui.board.modes",

@@ -1,18 +1,60 @@
 import { loadTuiRuntime } from "./runtime.js";
 import {
-  contentWidth,
+  PANEL_TITLE,
+  buildPanelModel,
   readStatusSnapshot,
+  resolveThemePalette,
   sameSnapshot,
   startStatusWatcher,
-  statusLines,
-  truncateLine,
 } from "./status.js";
 
 export const PLUGIN_ID = "opencode-project-status";
 export const PANEL_NAME = "opencode-project-status.board";
 export const COMMAND_ID = "opencode-project-status.toggle";
 export const KEYBIND = "<leader>d";
-export const PANEL_HEADER = "Project status";
+export const PANEL_HEADER = PANEL_TITLE;
+
+function readPalette(context) {
+  try {
+    return resolveThemePalette(context?.theme);
+  } catch {
+    return resolveThemePalette(undefined);
+  }
+}
+
+function fgProps(color) {
+  return color ? { fg: color } : {};
+}
+
+function spanStyle(color) {
+  return color ? { style: { fg: color } } : {};
+}
+
+function segmentColor(role, palette, tone) {
+  if (role === "glyph") return palette.tones[tone];
+  if (role === "name") return palette.name;
+  if (role === "detail") return palette.detail;
+  if (role === "error") return palette.tones.error;
+  if (role === "muted") return palette.detail;
+  return undefined;
+}
+
+function renderSegments(segments, palette, tone, jsx) {
+  return segments.map((segment) => {
+    if (segment.role === "space" || segment.role === "indent") return segment.text;
+    const color = segmentColor(segment.role, palette, tone);
+    if (segment.role === "glyph" || segment.role === "name") {
+      return jsx("span", {
+        ...spanStyle(color),
+        children: jsx("b", { children: segment.text }),
+      });
+    }
+    return jsx("span", {
+      ...spanStyle(color),
+      children: segment.text,
+    });
+  });
+}
 
 function notifyPanelUnavailable(context) {
   try {
@@ -94,10 +136,48 @@ export function createTuiPlugin(options = {}) {
             const current = snapshot();
             const width =
               typeof props.panel.width === "number" ? props.panel.width : undefined;
-            const header = truncateLine(PANEL_HEADER, contentWidth(width));
-            const body = statusLines(current, width);
-            const lines = body.length > 0 ? [header, "", ...body] : [header];
-            return lines.map((line) => jsx("text", { children: line }));
+            const model = buildPanelModel(current, width);
+            const palette = readPalette(context);
+            const lines = [
+              jsx("text", {
+                ...fgProps(palette.header),
+                children: jsx("b", { children: model.header }),
+              }),
+              jsx("text", {
+                ...fgProps(palette.divider),
+                children: model.divider,
+              }),
+            ];
+            if (model.blocks.length > 0 || model.messages.length > 0) {
+              lines.push(jsx("text", { children: "" }));
+              if (model.blocks.length > 0) {
+                model.blocks.forEach((block, index) => {
+                  if (index > 0) lines.push(jsx("text", { children: "" }));
+                  for (const line of block.lines) {
+                    lines.push(
+                      jsx("text", {
+                        children: renderSegments(
+                          line.segments,
+                          palette,
+                          block.tone,
+                          jsx,
+                        ),
+                      }),
+                    );
+                  }
+                });
+              } else {
+                for (const message of model.messages) {
+                  lines.push(
+                    jsx("text", {
+                      ...fgProps(segmentColor(message.role, palette)),
+                      children: message.text,
+                    }),
+                  );
+                }
+              }
+            }
+            return lines;
           },
         });
       }

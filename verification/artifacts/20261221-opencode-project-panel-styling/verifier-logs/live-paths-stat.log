@@ -1,0 +1,25 @@
+checked_at_utc=2026-12-21T05:03:39Z
+builder_impl_commit_utc=2026-12-21T12:58:42+08:00
+builder_artifacts_commit_utc=2026-12-21T12:59:24+08:00
+path=<owner-home>/.config/opencode mtime=2026-12-21 11:40:39.444518709 +0800 mode=755
+path=<owner-home>/.local/state/omp-project-status/board.json mtime=2026-12-21 12:48:23.427326959 +0800 mode=600
+path=<owner-home>/.pi mtime=2026-12-13 08:30:42.558004836 +0800 mode=755
+path=<owner-home>/.omp mtime=2026-12-20 23:41:15.276796511 +0800 mode=755
+path=<owner-home>/.moshi mtime=2026-12-15 23:59:42.690075534 +0800 mode=700
+<owner-home>/.config/opencode/cli.json 2026-12-15T23:50:45.5176011120
+<owner-home>/.config/opencode/herdr-opencode/tui.js 2026-12-15T23:50:45.5172190420
+<owner-home>/.config/opencode/herdr-tui-session.js 2026-12-15T23:50:45.5132190120
+<owner-home>/.config/opencode/lib/omp-project-status/board-actions.js 2026-12-21T11:40:36.2125038730
+<owner-home>/.config/opencode/lib/omp-project-status/board.js 2026-12-21T11:40:36.2045038370
+<owner-home>/.config/opencode/opencode.json 2026-12-21T11:40:39.4395186860
+<owner-home>/.config/opencode/plugins/herdr-agent-state.js 2026-12-15T23:50:45.5132190120
+<owner-home>/.config/opencode/plugins/moshi-hooks.ts 2026-12-15T23:36:52.5514641810
+<owner-home>/.config/opencode/plugins/moshi-hooks-tui/tui.js 2026-12-15T23:36:52.5528779800
+<owner-home>/.config/opencode/plugins/omp-project-status.js 2026-12-21T11:49:52.9567935600
+<owner-home>/.config/opencode/plugins/opencode-chief-handoff.js 2026-12-21T11:40:36.1465035710
+<owner-home>/.config/opencode/plugins/opencode-project-status/board.js 2026-12-21T12:47:58.0692719560
+<owner-home>/.config/opencode/plugins/opencode-project-status/runtime.js 2026-12-21T12:47:58.0843230750
+<owner-home>/.config/opencode/plugins/opencode-project-status/status.js 2026-12-21T12:47:58.0793339680
+<owner-home>/.config/opencode/plugins/opencode-project-status/tui.js 2026-12-21T12:47:58.0879924740
+<owner-home>/.config/opencode/service.json 2026-12-15T23:51:24.9155068880
+<owner-home>/.config/opencode/tui.jsonc 2026-12-15T23:50:45.5132190120

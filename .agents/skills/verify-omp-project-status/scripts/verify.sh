@@ -607,6 +607,10 @@ write_summary() {
       "$(grep -c '^PASS ' "$ASSERT_LOG" || true)" "$(grep -c '^FAIL ' "$ASSERT_LOG" || true)"
     grep -E '^(PASS|FAIL) (tool\.|command\.|migration\.|pilot\.|opencode\.|opencode-tui\.|visual\.|step:unit-tests|doctor\.(node|omp|capture-proof|evidence\.strict|workflow|no\.personal-path|scratch-outside))' \
       "$ASSERT_LOG" 2>/dev/null || true
+    printf '\n== OpenCode TUI project-status plugin (installed layout / fake TUI host) ==\n'
+    cat "$LOG_DIR/opencode-tui-install.log" 2>/dev/null || true
+    cat "$LOG_DIR/opencode-tui-install-idempotent.log" 2>/dev/null || true
+    cat "$LOG_DIR/opencode-tui-drive.log" 2>/dev/null || true
     printf '\n== real omp extension tool call: upsert ==\n'
     cat "$LOG_DIR/omp-upsert.log" 2>/dev/null || true
     printf '\n== real omp extension tool call: list ==\n'
@@ -665,10 +669,6 @@ write_summary() {
     cat "$LOG_DIR/opencode-gate-real-chief-list.log" 2>/dev/null || true
     printf '\n== OpenCode uninstall ==\n'
     cat "$LOG_DIR/opencode-uninstall.log" 2>/dev/null || true
-    printf '\n== OpenCode TUI project-status plugin (installed layout / fake TUI host) ==\n'
-    cat "$LOG_DIR/opencode-tui-install.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-tui-install-idempotent.log" 2>/dev/null || true
-    cat "$LOG_DIR/opencode-tui-drive.log" 2>/dev/null || true
     printf '\n== OpenCode TUI project-status uninstall ==\n'
     cat "$LOG_DIR/opencode-tui-uninstall.log" 2>/dev/null || true
     printf '\n== real OpenCode isolated runtime attempt ==\n'
@@ -707,7 +707,7 @@ drive_visual() {
 
   - Capture command: \`$CAPTURE_PROOF terminal --input $LOG_DIR/summary.txt --out $VISUAL_DIR/verify-drive.png --title "omp-project-status verification ($VERIFY_RUN_ID)" --max-lines 500 --width 1180 --font-size 11\`
   - Captured at: $(date -u +%Y-%m-%dT%H:%M:%SZ)
-  - Source text: \`verify/summary.txt\`, assembled from the actual logs in \`verify/\` (omp print-mode extension tool calls, canonical board JSON, RPC \`/project-status\` output, migration CLI output including \`--exclude-deleted\`, isolated Chief profile staging/launcher checks, real omp profile extension discovery in temp HOME, the installed OpenCode board plugin exercised through a fake OpenCode V2 host in temp HOME including real-shaped \`chief.json\` ended/nextTask gating, and the installed OpenCode TUI project-status panel plugin driven through a fake TUI host covering slot/keymap registration, auto-open/toggle, pending/deleted filtering, word-wrapped project blocks with blank separators, reactive width re-wrap without content loss, missing/malformed boards, reactive file/session refresh, and install/uninstall idempotence).
+  - Source text: \`verify/summary.txt\`, assembled from the actual logs in \`verify/\` (omp print-mode extension tool calls, canonical board JSON, RPC \`/project-status\` output, migration CLI output including \`--exclude-deleted\`, isolated Chief profile staging/launcher checks, real omp profile extension discovery in temp HOME, the installed OpenCode board plugin exercised through a fake OpenCode V2 host in temp HOME including real-shaped \`chief.json\` ended/nextTask gating, and the installed OpenCode TUI project-status panel plugin driven through a fake TUI host covering slot/keymap registration, auto-open/toggle, theme-aware header/count/divider, tone glyphs/colors on real JSX props, bold name/muted detail with hanging indent, deleted/archived filtering, word-wrapped project blocks with blank separators, reactive width re-wrap without content loss, missing-theme fallback without hardcoded colors, missing/malformed boards, reactive file/session refresh, and install/uninstall idempotence).
   - Limits: headless print/RPC/CLI/fake-host outputs rendered to a terminal-style PNG with at most 500 wrapped lines; not an interactive TUI screenshot or a live OpenCode TUI session. Host Pi resume, real HOME apply, and Moshi launch wiring were not run. The isolated real OpenCode runtime attempt hit the sandbox localhost bind denial recorded in \`verify/opencode-real-runtime-server.log\`; live OpenCode server/TUI runtime loading of the panel plugin remains NOT VERIFIED.
 EOF
   sed -i "s|${HOME}|<owner-home>|g" "$VISUAL_DIR/index.md"
